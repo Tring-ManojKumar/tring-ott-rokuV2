@@ -1,0 +1,31 @@
+sub init()
+    m.colorBackground = m.top.findNode("colorBackground")
+    m.image = m.top.findNode("backgroundImage")
+    m.overlay = m.top.findNode("overlay")
+    updateBackground()
+end sub
+
+sub updateBackground(event = invalid as dynamic)
+    if m.colorBackground = invalid or m.image = invalid or m.overlay = invalid then return
+    theme = GetTheme()
+    backgroundColor = m.top.backgroundColor
+    if backgroundColor = -1 then backgroundColor = ThemeColor(theme.colors.background)
+    overlayColor = m.top.overlayColor
+    if overlayColor = -1 then overlayColor = ThemeColor(theme.components.background.overlayColor)
+    overlayOpacity = m.top.overlayOpacity
+    if overlayOpacity < 0 then overlayOpacity = theme.components.background.overlayOpacity
+
+    width = m.top.width
+    height = m.top.height
+    m.colorBackground.width = width
+    m.colorBackground.height = height
+    m.colorBackground.color = backgroundColor
+    m.image.width = width
+    m.image.height = height
+    m.image.uri = m.top.imageUri
+    m.image.visible = m.top.imageUri <> ""
+    m.overlay.width = width
+    m.overlay.height = height
+    m.overlay.color = overlayColor
+    m.overlay.opacity = overlayOpacity
+end sub

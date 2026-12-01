@@ -1,0 +1,37 @@
+sub init()
+    m.background = m.top.findNode("background")
+    m.label = m.top.findNode("badgeLabel")
+    updateBadge()
+end sub
+
+sub updateBadge(event = invalid as dynamic)
+    if m.background = invalid or m.label = invalid then return
+    theme = GetTheme()
+    style = GetBadgeTheme(theme, m.top.variant)
+    backgroundColor = style.background
+    textColor = style.text
+    borderColor = style.border
+    borderWidth = style.borderWidth
+    if m.top.backgroundColor <> -1 then backgroundColor = m.top.backgroundColor
+    if m.top.textColor <> -1 then textColor = m.top.textColor
+    if m.top.borderColor <> -1 then borderColor = m.top.borderColor
+    if m.top.borderWidth >= 0 then borderWidth = m.top.borderWidth
+
+    radius = m.top.cornerRadius
+    if radius < 0 then radius = theme.radii.badge
+    m.background.width = m.top.width
+    m.background.height = m.top.height
+    m.background.color = backgroundColor
+    ApplyNodeEffect(m.background, radius, borderWidth, borderColor, invalid, invalid, "none", 0)
+
+    horizontalPadding = theme.spacing.badgeHorizontal
+    verticalPadding = theme.spacing.badgeVertical
+    m.label.translation = [horizontalPadding, verticalPadding]
+    m.label.width = m.top.width - horizontalPadding * 2
+    m.label.height = m.top.height - verticalPadding * 2
+    m.label.text = m.top.text
+    m.label.color = textColor
+    textSize = m.top.fontSize
+    if textSize <= 0 then textSize = style.size
+    m.label.font = CreateThemeFont(style.font, textSize)
+end sub

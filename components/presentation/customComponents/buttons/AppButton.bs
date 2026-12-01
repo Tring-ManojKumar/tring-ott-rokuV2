@@ -59,7 +59,7 @@ sub updateButton()
     if m.top.borderWidth > 0 then style.borderWidth = m.top.borderWidth
 
     radius = m.top.cornerRadius
-    if radius < 0 then radius = theme.radii.md
+    if radius < 0 then radius = theme.radii.button
 
     colors = m.top.gradientColors
     gradientStyle = m.top.gradientStyle
@@ -85,6 +85,13 @@ sub updateButton()
     if not needsPreset then needsPreset = colors.count() < 2
     if needsPreset
         presetName = m.top.gradientPreset
+        if presetName = "" and variant <> "text" and variant <> "disabled"
+            if state = "focused" or state = "pressed"
+                presetName = "primary"
+            else
+                presetName = "secondary"
+            end if
+        end if
         if presetName <> ""
             if theme.gradients <> invalid
                 preset = theme.gradients[presetName]
@@ -159,7 +166,9 @@ sub updateButton()
      m.label.width = 0
     m.label.height = 0
     textWidth = m.label.boundingRect().width + 1
-    maxText = w - 32 - iconSpace
+    horizontalPadding = theme.spacing.buttonHorizontal
+    if horizontalPadding = invalid then horizontalPadding = 32
+    maxText = w - horizontalPadding - iconSpace
     if maxText < 0 then maxText = 0
     if textWidth > maxText then textWidth = maxText
 

@@ -4,6 +4,7 @@
         <field id="configId" type="string" />
         <field id="completed" type="boolean" value="false" />
         <field id="requestState" type="string" value="IDLE" alwaysNotify="true" />
+        <function name="execute" />
     </interface>
     <script type="text/brightscript" uri="OnboardingCompletionTask.bs" />
 </component>

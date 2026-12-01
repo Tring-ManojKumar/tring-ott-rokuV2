@@ -1,0 +1,14 @@
+namespace tests.components
+    @SGNode("OnboardingCompletionTask")
+    @suite("Onboarding completion task")
+    class OnboardingCompletionTaskTests extends rooibos.BaseTestSuite
+        @describe("missing configuration")
+        @it("continues without writing a Registry marker when config ID is missing")
+        function missingConfigIdIsSafe()
+            m.top.configId = ""
+            m.top.callFunc("execute")
+            m.assertTrue(m.top.completed)
+            m.assertEqual(m.top.requestState, "SUCCESS")
+        end function
+    end class
+end namespace

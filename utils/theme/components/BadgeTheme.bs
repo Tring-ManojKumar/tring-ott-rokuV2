@@ -1,0 +1,36 @@
+import "pkg:/utils/theme/Colors.bs"
+
+function GetBadgeTheme(theme as object, variant as string) as object
+    colors = GetThemeColors(theme)
+    configured = invalid
+    if theme <> invalid
+        if theme.components <> invalid
+            if theme.components.badges <> invalid
+                configured = theme.components.badges[variant]
+            end if
+        end if
+    end if
+    if configured = invalid
+        if theme.components <> invalid
+            if theme.components.badges <> invalid then configured = theme.components.badges.neutral
+        end if
+    end if
+    backgroundName = "surface"
+    textName = "textPrimary"
+    borderName = "surface"
+    borderWidth = 0
+    if configured <> invalid
+        if configured.background <> invalid then backgroundName = configured.background
+        if configured.text <> invalid then textName = configured.text
+        if configured.border <> invalid then borderName = configured.border
+        if configured.borderWidth <> invalid then borderWidth = configured.borderWidth
+    end if
+    return {
+        background: ThemeColor(colors[backgroundName])
+        text: ThemeColor(colors[textName])
+        border: ThemeColor(colors[borderName])
+        borderWidth: borderWidth
+        size: theme.typography.sizes.caption
+        font: theme.typography.fonts.medium
+    }
+end function

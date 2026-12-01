@@ -1,0 +1,15 @@
+namespace tests.components
+    @SGNode("AppBadge")
+    @suite("AppBadge component")
+    class AppBadgeTests extends rooibos.BaseTestSuite
+        @describe("presentation")
+        @it("applies its content and shared neutral tokens")
+        function displaysTextUsingThemeDefaults()
+            m.top.text = "Trending"
+            m.top.variant = "neutral"
+            m.assertEqual(m.top.findNode("badgeLabel").text, "Trending")
+            m.assertEqual(m.top.findNode("badgeLabel").font.size, GetTheme().typography.sizes.caption)
+            m.assertEqual(m.top.findNode("background").color, ThemeColor(GetTheme().colors.surface))
+        end function
+    end class
+end namespace

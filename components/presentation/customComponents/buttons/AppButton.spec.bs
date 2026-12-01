@@ -92,6 +92,18 @@ namespace tests.components
             m.assertEqual(m.top.activated.variant, m.top.variant)
         end function
 
+        @it("uses centralized unfocused and focused visual tokens")
+        function appliesStateTokens()
+            theme = GetTheme()
+            normal = GetButtonTheme(theme, "primary", "normal")
+            focused = GetButtonTheme(theme, "primary", "focused")
+
+            m.assertEqual(normal.background, theme.colors.surface)
+            m.assertEqual(focused.background, theme.colors.accent)
+            m.assertEqual(focused.border, theme.colors.focus)
+            m.assertEqual(theme.radii.button, 40)
+        end function
+
     end class
 
 end namespace

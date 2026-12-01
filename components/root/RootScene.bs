@@ -132,7 +132,7 @@ sub startSecondAppConfiguration()
             m.homeScreen = m.framework.getCurrentScreen()
             return
         end if
-        handled = m.framework.navigate(AppRoutes.HOME)
+        handled = routeToHome()
         if not handled
             showConfigurationFailure("Home navigation failed: " + m.framework.getLastError())
             return
@@ -163,7 +163,7 @@ sub onHomeConfigurationStateChanged(event as object)
         showConfigurationFailure("The Home application configuration could not be saved.")
         return
     end if
-    handled = m.framework.navigate(AppRoutes.HOME)
+    handled = routeToHome()
     if not handled
         showConfigurationFailure("Home navigation failed: " + m.framework.getLastError())
         return
@@ -214,7 +214,7 @@ sub routeUnpersistedAuthentication(resolvedNode as dynamic)
             if remoteTheme.theme_gradients <> invalid then firebaseTheme.gradients = remoteTheme.theme_gradients
             if remoteTheme.gradients <> invalid then firebaseTheme.gradients = remoteTheme.gradients
         end if
-        handled = m.framework.navigate(AppRoutes.ONBOARDING, { slides: decision.slides, media: decision.media, configId: decision.configId, firebaseTheme: firebaseTheme, localizationStrings: GetGlobalAA().strings })
+        handled = m.framework.replace(AppRoutes.ONBOARDING, { slides: decision.slides, media: decision.media, configId: decision.configId, firebaseTheme: firebaseTheme, localizationStrings: GetGlobalAA().strings })
         if handled
             observeActiveScreenReadiness()
         else
@@ -234,7 +234,7 @@ sub routeUnpersistedAuthentication(resolvedNode as dynamic)
     allowSignIn = true
     allowSignUp = canShowSignUpButton(resolvedNode.resolvedConfig)
     RokuCore.SetConfigurationStatus(resolvedNode, "AUTHENTICATION_REQUIRED")
-    handled = m.framework.navigate(AppRoutes.LOGIN_DECIDER, {
+    handled = m.framework.replace(AppRoutes.LOGIN_DECIDER, {
         allowQr: allowQr
         allowGuest: allowGuest
         allowSignIn: allowSignIn
@@ -245,6 +245,20 @@ sub routeUnpersistedAuthentication(resolvedNode as dynamic)
     else
         showConfigurationFailure("Authentication navigation could not be initialized.")
     end if
+end sub
+
+function routeToHome() as boolean
+    currentRoute = m.framework.getCurrentRoute()
+    if currentRoute <> invalid and currentRoute.route = AppRoutes.AUTH_CHECK
+        return m.framework.replace(AppRoutes.HOME)
+    end if
+    return m.framework.navigate(AppRoutes.HOME)
+end function
+
+sub onAnalyticsEventChanged(event as object)
+    analyticsEvent = event.getData()
+    if analyticsEvent = invalid then return
+    AppLogInfo("RootScene", "Analytics event received: " + FormatJson(analyticsEvent))
 end sub
 
 function canShowSignUpButton(resolved as dynamic) as boolean

@@ -1,0 +1,17 @@
+namespace tests.components
+    @SGNode("AppSpinner")
+    @suite("AppSpinner component")
+    class AppSpinnerTests extends rooibos.BaseTestSuite
+        @describe("spinner state")
+        @it("uses theme color and honors its running state")
+        function updatesSpinnerState()
+            m.top.isSpinning = true
+            m.top.text = "Loading"
+            spinner = m.top.findNode("spinner")
+            m.assertEqual(spinner.color, ThemeColor(GetTheme().colors.accent))
+            m.assertEqual(m.top.findNode("message").text, "Loading")
+            m.top.isSpinning = false
+            m.assertEqual(spinner.control, "stop")
+        end function
+    end class
+end namespace

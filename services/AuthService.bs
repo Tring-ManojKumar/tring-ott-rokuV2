@@ -1,16 +1,20 @@
 import "pkg:/data/api/BaseApi.bs"
 import "pkg:/data/api/ApiResult.bs"
 import "pkg:/source/rokuCore/ConfigurationProvider.bs"
+import "pkg:/services/AuthProviderRequests.bs"
 
 namespace DataLayer
 class AuthService
     private api as object
     private globalNode as dynamic
+    private providerRequests as object
 
-    function new(api = invalid as dynamic, globalNode = invalid as dynamic)
+    function new(api = invalid as dynamic, globalNode = invalid as dynamic, providerRequests = invalid as dynamic)
         if api = invalid then api = new DataLayer.BaseApi()
+        if providerRequests = invalid then providerRequests = new DataLayer.AuthProviderRequests()
         m.api = api
         m.globalNode = globalNode
+        m.providerRequests = providerRequests
     end function
 
     function getProvider() as string
@@ -31,22 +35,13 @@ class AuthService
         end if
         provider = m.getProvider()
         endpoints = m.getEndpoints(provider)
-        bases = m.getAuthBases()
-        if endpoints = invalid or bases = invalid or bases[provider] = invalid
+        if endpoints = invalid or endpoints.loginUrl = invalid
             return m.failure("CONFIGURATION", "Authentication endpoints are unavailable")
         end if
-        baseUrl = RokuCore.ResolveEnvironmentBaseUrl(bases[provider], m.getEnvironment())
-        if baseUrl = invalid then return m.failure("CONFIGURATION", "Authentication base URL is unavailable")
-        url = baseUrl.ToStr() + endpoints.loginUrl.ToStr()
-        if provider = "cleeng"
-            constants = m.getGlobalConstants()
-            publisherId = ""
-            if constants <> invalid and constants.PUBLISHER_ID <> invalid then publisherId = constants.PUBLISHER_ID.ToStr()
-            body = { email: email, password: password, publisherId: publisherId }
-            return m.api.post(url, body, invalid, { "Content-Type": "application/json" })
-        end if
-        body = m.formEncode({ username: email, password: password, client_id: m.getInPlayerClientId(), grant_type: "password" })
-        return m.api.post(url, body, invalid, { "Content-Type": "application/x-www-form-urlencoded" })
+        url = m.resolveEndpointUrl(provider, m.getAuthBases(), endpoints.loginUrl)
+        if url = invalid then return m.failure("CONFIGURATION", "Authentication base URL is unavailable")
+        request = m.providerRequests.signIn(provider, email, password, m.getInPlayerClientId(), m.getPublisherId(false))
+        return m.sendRequest(url, request)
     end function
 
     function signUp(firstName as string, lastName as string, email as string, password as string, passwordConfirmation as string) as object
@@ -55,93 +50,41 @@ class AuthService
         end if
         provider = m.getProvider()
         endpoints = m.getEndpoints(provider)
-        bases = m.getAuthBases()
-        if endpoints = invalid or endpoints.registrationUrl = invalid or bases = invalid or bases[provider] = invalid
+        if endpoints = invalid or endpoints.registrationUrl = invalid
             return m.failure("CONFIGURATION", "Registration endpoint is unavailable")
         end if
-        baseUrl = RokuCore.ResolveEnvironmentBaseUrl(bases[provider], m.getEnvironment())
-        if baseUrl = invalid then return m.failure("CONFIGURATION", "Authentication base URL is unavailable")
-        url = baseUrl.ToStr() + endpoints.registrationUrl.ToStr()
-        if provider = "cleeng"
-            constants = m.getGlobalConstants()
-            publisherId = ""
-            if constants <> invalid and constants.PUBLISHER_ID <> invalid then publisherId = constants.PUBLISHER_ID.ToStr()
-            if constants <> invalid and constants.CLEENG <> invalid and constants.CLEENG.id <> invalid
-                publisherId = constants.CLEENG.id.ToStr()
-            end if
-            body = {
-                email: email
-                password: password
-                publisherId: publisherId
-                currency: "USD"
-                locale: "en_US"
-                country: "US"
-                firstName: firstName
-                lastName: lastName
-            }
-            return m.api.post(url, body, invalid, { "Content-Type": "application/json" })
-        end if
-        body = m.formEncode({
-            full_name: firstName.Trim() + " " + lastName.Trim()
-            username: email
-            password: password
-            password_confirmation: passwordConfirmation
-            client_id: m.getInPlayerClientId()
-            grant_type: "password"
-            type: "consumer"
-        })
-        return m.api.post(url, body, invalid, { "Content-Type": "application/x-www-form-urlencoded" })
+        url = m.resolveEndpointUrl(provider, m.getAuthBases(), endpoints.registrationUrl)
+        if url = invalid then return m.failure("CONFIGURATION", "Authentication base URL is unavailable")
+        request = m.providerRequests.signUp(provider, firstName, lastName, email, password, passwordConfirmation, m.getInPlayerClientId(), m.getPublisherId(true))
+        return m.sendRequest(url, request)
     end function
 
     function generateQrCode(visitorId as string) as object
         provider = m.getProvider()
         endpoints = m.getEndpoints(provider)
         bases = m.getQrBases()
-        if endpoints = invalid or bases = invalid or bases[provider] = invalid
+        if endpoints = invalid or endpoints.getLoginCode = invalid or bases = invalid or bases[provider] = invalid
             return m.failure("CONFIGURATION", "QR authentication endpoints are unavailable")
         end if
-        baseUrl = RokuCore.ResolveEnvironmentBaseUrl(bases[provider], m.getEnvironment())
-        if baseUrl = invalid then return m.failure("CONFIGURATION", "QR base URL is unavailable")
-        url = baseUrl.ToStr() + endpoints.getLoginCode.ToStr()
-        if provider = "cleeng"
-            constants = m.getGlobalConstants()
-            broadcasterId = ""
-            if constants <> invalid and constants.CLEENG <> invalid and constants.CLEENG.BROADCASTER_ID <> invalid
-                broadcasterId = constants.CLEENG.BROADCASTER_ID.ToStr()
-            end if
-            body = { deviceId: visitorId, deviceName: "roku", broadcasterId: broadcasterId }
-            return m.api.post(url, body, invalid, { "Content-Type": "application/json" })
-        else if provider = "inplayer"
-            body = { deviceType: "roku", deviceId: visitorId }
-            return m.api.post(url, body, invalid, { "Content-Type": "application/json" })
-        end if
-        return m.api.get(url)
+        url = m.resolveEndpointUrl(provider, bases, endpoints.getLoginCode)
+        if url = invalid then return m.failure("CONFIGURATION", "QR base URL is unavailable")
+        request = m.providerRequests.generateQrCode(provider, visitorId, m.getBroadcasterId())
+        return m.sendRequest(url, request)
     end function
 
     function checkQrCode(code as string, visitorId as string) as object
         provider = m.getProvider()
         endpoints = m.getEndpoints(provider)
         bases = m.getQrBases()
-        if endpoints = invalid or bases = invalid or bases[provider] = invalid
+        if endpoints = invalid or endpoints.checkLoginCodeStatus = invalid or bases = invalid or bases[provider] = invalid
             return m.failure("CONFIGURATION", "QR authentication endpoints are unavailable")
         end if
-        baseUrl = RokuCore.ResolveEnvironmentBaseUrl(bases[provider], m.getEnvironment())
-        if baseUrl = invalid then return m.failure("CONFIGURATION", "QR base URL is unavailable")
         endpoint = endpoints.checkLoginCodeStatus.ToStr()
-        if provider = "cleeng"
-            constants = m.getGlobalConstants()
-            broadcasterId = ""
-            if constants <> invalid and constants.CLEENG <> invalid and constants.CLEENG.BROADCASTER_ID <> invalid
-                broadcasterId = constants.CLEENG.BROADCASTER_ID.ToStr()
-            end if
-            url = baseUrl.ToStr() + endpoint
-            return m.api.get(url, { deviceId: visitorId, code: code, broadcasterId: broadcasterId })
-        else if provider = "inplayer"
-            url = baseUrl.ToStr() + endpoint
-            return m.api.post(url, { QrCode: code }, invalid, { "Content-Type": "application/json" })
-        end if
-        url = baseUrl.ToStr() + endpoint.Replace("{{code}}", code)
-        return m.api.get(url)
+        url = m.resolveEndpointUrl(provider, bases, endpoint)
+        if url = invalid then return m.failure("CONFIGURATION", "QR base URL is unavailable")
+        request = m.providerRequests.checkQrCode(provider, url, code, visitorId, m.getBroadcasterId())
+        if request.url <> invalid then url = request.url
+        return m.sendRequest(url, request)
     end function
 
     function completeCustomQrLogin(username as string, answer as string) as object
@@ -151,11 +94,10 @@ class AuthService
         if endpoints = invalid or bases = invalid or bases.custom = invalid
             return m.failure("CONFIGURATION", "Custom QR login endpoints are unavailable")
         end if
-        baseUrl = RokuCore.ResolveEnvironmentBaseUrl(bases.custom, m.getEnvironment())
-        if baseUrl = invalid then return m.failure("CONFIGURATION", "Custom auth base URL is unavailable")
-        url = baseUrl.ToStr() + endpoints.refreshToken.ToStr()
-        body = m.formEncode({ username: username, answer: answer })
-        return m.api.put(url, body, invalid, { "Content-Type": "application/x-www-form-urlencoded" })
+        url = m.resolveEndpointUrl("custom", bases, endpoints.refreshToken)
+        if url = invalid then return m.failure("CONFIGURATION", "Custom auth base URL is unavailable")
+        request = m.providerRequests.customQrLogin(username, answer)
+        return m.sendRequest(url, request)
     end function
 
     function logout() as object
@@ -267,6 +209,20 @@ class AuthService
         return invalid
     end function
 
+    private function resolveEndpointUrl(provider as string, bases as dynamic, endpoint as dynamic) as dynamic
+        if bases = invalid or bases[provider] = invalid or endpoint = invalid then return invalid
+        baseUrl = RokuCore.ResolveEnvironmentBaseUrl(bases[provider], m.getEnvironment())
+        if baseUrl = invalid then return invalid
+        return baseUrl.ToStr() + endpoint.ToStr()
+    end function
+
+    private function sendRequest(url as string, request as object) as object
+        if request.method = "GET" then return m.api.get(url, request.query, request.headers)
+        if request.method = "POST" then return m.api.post(url, request.body, request.query, request.headers)
+        if request.method = "PUT" then return m.api.put(url, request.body, request.query, request.headers)
+        return m.api.delete(url, request.query, request.headers)
+    end function
+
     private function getGlobalConstants() as dynamic
         globalNode = m.getGlobalNode()
         if globalNode <> invalid then return globalNode.constants
@@ -296,6 +252,24 @@ class AuthService
         constants = m.getGlobalConstants()
         if constants <> invalid and constants.API <> invalid and constants.API.INPLAYER_CLIENT_ID <> invalid
             return constants.API.INPLAYER_CLIENT_ID.ToStr()
+        end if
+        return ""
+    end function
+
+    private function getPublisherId(registration as boolean) as string
+        constants = m.getGlobalConstants()
+        publisherId = ""
+        if constants <> invalid and constants.PUBLISHER_ID <> invalid then publisherId = constants.PUBLISHER_ID.ToStr()
+        if registration and constants <> invalid and constants.CLEENG <> invalid and constants.CLEENG.id <> invalid
+            publisherId = constants.CLEENG.id.ToStr()
+        end if
+        return publisherId
+    end function
+
+    private function getBroadcasterId() as string
+        constants = m.getGlobalConstants()
+        if constants <> invalid and constants.CLEENG <> invalid and constants.CLEENG.BROADCASTER_ID <> invalid
+            return constants.CLEENG.BROADCASTER_ID.ToStr()
         end if
         return ""
     end function
@@ -338,15 +312,6 @@ class AuthService
             if idToken <> "" then return idToken
         end if
         return RokuCore.GetRuntimeAccessToken(globalNode)
-    end function
-
-    private function formEncode(values as object) as string
-        encoder = CreateObject("roUrlTransfer")
-        parts = []
-        for each key in values
-            parts.Push(encoder.Escape(key) + "=" + encoder.Escape(values[key].ToStr()))
-        end for
-        return parts.Join("&")
     end function
 
     private function failure(category as string, message as string) as object

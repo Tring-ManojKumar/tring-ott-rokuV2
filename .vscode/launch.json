@@ -105,8 +105,8 @@
             "enableDebugProtocol": true,
             "preLaunchTask": "build:ksl:stage",
             "envFile": "${workspaceFolder}/.env.stage",
-            "host": "${env:ROKU_HOST}",
-            "password": "${env:ROKU_PASS}"
+            "host": "10.1.0.191",
+            "password": "abcd"
         },
         {
             "type": "brightscript",

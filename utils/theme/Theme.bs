@@ -1,11 +1,19 @@
 import "pkg:/utils/theme/GeneratedTheme.bs"
+import "pkg:/utils/theme/DesignTokens.bs"
 
 function GetTheme() as object
-    ' Build configuration is deep-merged with Core defaults by the shared
-    ' resolver before GeneratedTheme.bs is written for this consumer.
-    theme = GetCompiledTheme()
-    if theme = invalid then return {}
+    theme = mergeThemeDefaults(GetDesignTokenDefaults(), GetCompiledTheme())
     if theme.theme <> invalid then theme = theme.theme
+    if theme.gradients = invalid then theme.gradients = {}
+    if theme.gradients.secondary = invalid and theme.colors <> invalid
+        if theme.colors.surface <> invalid and theme.colors.background <> invalid
+            theme.gradients.secondary = {
+                colors: [theme.colors.surface, theme.colors.background]
+                style: "linear"
+                angle: 90
+            }
+        end if
+    end if
     return theme
 end function
 
@@ -13,15 +21,32 @@ function GetDefaultTheme() as object
     return GetCompiledTheme()
 end function
 
-function MergeThemeSection(current as dynamic, defaults as object) as object
+function mergeThemeDefaults(defaults as dynamic, overrides as dynamic) as object
     result = {}
-    for each key in defaults
-        result[key] = defaults[key]
-    end for
-    if current <> invalid
-        for each key in current
-            result[key] = current[key]
+    if defaults <> invalid
+        for each key in defaults
+            result[key] = defaults[key]
+        end for
+    end if
+    if overrides <> invalid
+        for each key in overrides
+            defaultValue = invalid
+            if defaults <> invalid then defaultValue = defaults[key]
+            overrideValue = overrides[key]
+            if overrideValue = invalid
+                result[key] = defaultValue
+            else if isThemeAA(defaultValue) and isThemeAA(overrideValue)
+                result[key] = mergeThemeDefaults(defaultValue, overrideValue)
+            else
+                result[key] = overrideValue
+            end if
         end for
     end if
     return result
+end function
+
+function isThemeAA(value as dynamic) as boolean
+    if value = invalid then return false
+    valueType = LCase(type(value))
+    return valueType = "roassociativearray" or valueType = "associativearray"
 end function

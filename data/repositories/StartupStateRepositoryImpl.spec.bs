@@ -43,6 +43,15 @@ namespace tests.dataLayer
             m.assertFalse(repository.hasCompletedOnboarding("config-456"))
         end function
 
+        @it("does not create a shared seen marker when the config ID is missing")
+        function missingOnboardingConfigIdDoesNotWrite()
+            source = new FakeStartupRegistryDataSource()
+            repository = new DataLayer.StartupStateRepositoryImpl(source, "test-app")
+            m.assertEqual(repository.onboardingRegistryKey(""), "")
+            m.assertFalse(repository.markOnboardingCompleted(""))
+            m.assertEqual(source.values.Count(), 0)
+        end function
+
         @describe("Authenticated session")
         @it("persists and restores the V1 user_token fields without making a guest token")
         function persistsAuthenticatedToken()

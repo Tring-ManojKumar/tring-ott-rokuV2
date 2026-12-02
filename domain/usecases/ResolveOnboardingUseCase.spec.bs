@@ -67,6 +67,19 @@ namespace tests.domain
             m.assertTrue(otherMarket.shouldShow)
         end function
 
+        @it("does not use a shared completion record when config ID is absent")
+        function missingConfigIdCanStillShowOnboarding()
+            useCase = new Domain.ResolveOnboardingUseCase(new FakeStartupStateRepositoryForOnboarding())
+            decision = useCase.execute({
+                featureFlags: { is_onboarding_screen_enabled: true }
+                platforms: {}
+                rokuConfig: { onBoarding: [{ page_title: "Welcome" }] }
+            })
+
+            m.assertEqual(decision.configId, "")
+            m.assertTrue(decision.shouldShow)
+        end function
+
         @describe("V1 Tring Play fallback")
         @it("uses the packaged slides when Firebase does not provide Roku slides")
         function tringPlayFallbackSlides()

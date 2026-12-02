@@ -2,16 +2,10 @@ import "pkg:/source/navigation/NavigationEvents.bs"
 import "pkg:/source/navigation/AppRoutes.bs"
 import "pkg:/source/rokuCore/LocalizationProvider.bs"
 
-function createFont(uri as string, size as integer) as object
-    font = CreateObject("roSGNode", "Font")
-    font.uri = uri
-    font.size = size
-    return font
-end function
-
 sub init()
     m.image = m.top.findNode("mediaImage")
     m.video = m.top.findNode("featureVideo")
+    m.logo = m.top.findNode("appLogo")
     m.title = m.top.findNode("screenTitle")
     m.subtitle = m.top.findNode("screenSubtitle")
     m.getStartedButton = m.top.findNode("getStartedButton")
@@ -41,8 +35,10 @@ sub init()
         RokuCore.GetAssetPath("images", "onboardIcon2")
         RokuCore.GetAssetPath("images", "onboardIcon1")
     ]
-    m.fonts = RokuCore.GetRuntimeConfiguration().theme.typography.fonts
-    applyFonts()
+    logoUri = RokuCore.GetAssetPath("images", "onboardingLogo")
+    if logoUri = invalid or logoUri = "" then logoUri = RokuCore.GetAssetPath("images", "logo")
+    m.logo.uri = stringValue(logoUri)
+    m.logo.visible = m.logo.uri <> ""
     m.completionTask = m.top.findNode("completionTask")
     m.slides = []
     m.media = { type: "image", uri: "", fallbackImage: "" }
@@ -52,27 +48,12 @@ sub init()
     m.globalNode = m.global
     if m.globalNode <> invalid then m.globalNode.observeField("localeCode", "onLocaleChanged")
     m.completionStarted = false
+    m.completionTelemetrySent = false
     m.getStartedButton.observeField("activated", "onGetStartedActivated")
     m.completionTask.observeField("requestState", "onCompletionStateChanged")
     m.video.observeField("state", "onVideoStateChanged")
     if m.top.navigationParams <> invalid then applyNavigationParams(m.top.navigationParams)
 end sub
-
-sub applyFonts()
-    m.title.font = createFont(onboardingFont("semibold", "medium"), 56)
-    m.subtitle.font = createFont(onboardingFont("medium", "regular"), 32)
-    for index = 0 to 2
-        m.featureTitles[index].font = createFont(onboardingFont("medium", "regular"), 36)
-        m.featureDescriptions[index].font = createFont(onboardingFont("medium", "regular"), 24)
-    end for
-end sub
-
-function onboardingFont(weight as string, fallbackWeight as string) as string
-    uri = ""
-    if m.fonts <> invalid then uri = stringValue(m.fonts[weight])
-    if uri = "" and m.fonts <> invalid then uri = stringValue(m.fonts[fallbackWeight])
-    return uri
-end function
 
 sub onNavigationParamsChanged(event as object)
     applyNavigationParams(event.getData())
@@ -92,6 +73,7 @@ sub applyNavigationParams(params as dynamic)
     if m.localizationStrings = invalid then m.localizationStrings = {}
     m.getStartedButton.localizationStrings = m.localizationStrings
     m.completionStarted = false
+    m.completionTelemetrySent = false
     renderOnboarding()
     m.top.isReady = m.slides.Count() > 0 or stringValue(m.media.uri) <> ""
 end sub
@@ -204,8 +186,47 @@ sub onVideoStateChanged(event as object)
 end sub
 
 sub onGetStartedActivated(event as object)
+    if m.completionStarted then return
+    emitCompletionTelemetry()
     beginCompletion()
 end sub
+
+sub emitCompletionTelemetry()
+    if m.completionTelemetrySent then return
+    m.completionTelemetrySent = true
+    scene = m.top.getScene()
+    if scene = invalid then return
+    scene.signalBeacon("AppDialogComplete")
+    if isOnboardingAnalyticsEnabled() and scene.hasField("analyticsEvent")
+        scene.analyticsEvent = buildCompletionAnalyticsEvent()
+    end if
+end sub
+
+function buildCompletionAnalyticsEvent() as object
+    return {
+        name: "onboarding_steps"
+        parameters: {
+            step_number: 1
+            step_name: "completed"
+            action: "completed"
+            total_steps: 1
+        }
+    }
+end function
+
+function isOnboardingAnalyticsEnabled() as boolean
+    globalNode = GetGlobalAA()
+    flags = invalid
+    if globalNode <> invalid then flags = globalNode.featureFlags
+    if flags = invalid then return false
+    value = flags.is_analytics_enabled
+    if value = invalid then return false
+    valueType = LCase(type(value))
+    if valueType = "boolean" or valueType = "roboolean" then return value
+    if valueType = "integer" or valueType = "roint" then return value <> 0
+    if valueType = "string" or valueType = "rostring" then return LCase(value.Trim()) = "true"
+    return false
+end function
 
 sub beginCompletion()
     if m.completionStarted then return
@@ -221,7 +242,7 @@ sub onCompletionStateChanged(event as object)
         scene = m.top.getScene()
         if scene <> invalid and scene.hasField("navigationEvent")
             events = new NavigationEvents()
-            scene.navigationEvent = events.navigate(AppRoutes.AUTH_CHECK)
+            scene.navigationEvent = events.replace(AppRoutes.AUTH_CHECK)
         end if
     else if event.getData() = "ERROR"
         m.completionStarted = false
@@ -250,24 +271,3 @@ function stringValue(value as dynamic) as string
     if valueType <> "string" and valueType <> "rostring" then return ""
     return value
 end function
-
-' Legacy three-slide interaction retained for reference:
-' sub renderCurrentSlide()
-'     if m.slides.Count() = 0 or m.slideIndex < 0 or m.slideIndex >= m.slides.Count() then return
-'     slide = m.slides[m.slideIndex]
-'     m.image.uri = stringValue(slide.image_uri)
-'     m.title.text = stringValue(slide.page_title)
-'     m.description.text = stringValue(slide.page_description)
-'     m.pageNumber.text = (m.slideIndex + 1).ToStr() + " / " + m.slides.Count().ToStr()
-'     m.skipButton.visible = m.slideIndex < m.slides.Count() - 1
-'     m.nextButton.text = "Next"
-' end sub
-'
-' sub onNextActivated(event as object)
-'     if m.slideIndex < m.slides.Count() - 1
-'         m.slideIndex = m.slideIndex + 1
-'         renderCurrentSlide()
-'     else
-'         beginCompletion()
-'     end if
-' end sub

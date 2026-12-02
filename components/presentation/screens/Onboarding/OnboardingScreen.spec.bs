@@ -1,0 +1,16 @@
+namespace tests.components
+    @SGNode("OnboardingScreen")
+    @suite("Onboarding screen completion")
+    class OnboardingScreenTests extends rooibos.BaseTestSuite
+        @describe("completion analytics")
+        @it("emits the one-page V1 completion analytics payload")
+        function buildsCompletionAnalyticsEvent()
+            event = m.top.callFunc("buildCompletionAnalyticsEvent")
+            m.assertEqual(event.name, "onboarding_steps")
+            m.assertEqual(event.parameters.step_number, 1)
+            m.assertEqual(event.parameters.step_name, "completed")
+            m.assertEqual(event.parameters.action, "completed")
+            m.assertEqual(event.parameters.total_steps, 1)
+        end function
+    end class
+end namespace

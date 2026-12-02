@@ -117,6 +117,12 @@ interface fields, and observe its public event fields in the screen script.
 Run `npm run build:tringplay`, `npm run build:blive`, `npm run test:build`, and
 `npm run test:run` to validate build and test packaging.
 
+`npm test` is the device-independent Rooibos test-build check; it compiles the
+test project but does not execute the tests. Run `npm run test:run` to deploy
+and execute the Rooibos suite on a Roku device. That command requires a
+reachable device and its password, supplied with `--host` and `--password` or
+the `ROKU_HOST` and `ROKU_PASSWORD` environment variables (including `.env`).
+
 Roku package URIs are rooted at the package directory. Market source configs
 may use paths such as `pkg:/assets/blive/images/Roku.png`; build output rewrites
 these to match the flattened package paths, such as `pkg:/assets/images/Roku.png`
@@ -130,3 +136,13 @@ config use those normalized paths.
 Services and repositories should return the complete result without replacing its error details. A Task owns the operation's `IDLE`/`LOADING`/`SUCCESS`/`EMPTY`/`ERROR`/`OFFLINE` state and publishes the result through its interface. `RequestStateController` observes that result at the presentation boundary and uses the reusable `ErrorStatePanel` for user-facing errors and empty content. Its `retryRequested` event leaves the owning screen responsible for rerunning the operation with its required parameters.
 
 The current Home playlist and Network Check screens use `RequestStateController` to observe any Task/ViewModel node that publishes `requestState`, `errorMessage`, and `errorResult`. The controller presents the shared fallback/empty panel and emits `retryRequested`; the screen handles that event by rerunning its own operation with its own parameters. For a new screen, add the controller, set its `requestTask` field to the operation's Task or ViewModel, and observe `retryRequested`. This checkout does not yet contain subscription, library, audio-detail, or video-detail API Tasks, so those flows need to adopt the same result fields when added. Connectivity restoration is detected when an operation is retried or started; the current implementation does not run a background connectivity poller or automatically reissue requests. `GetLinkStatus()` reports link connectivity, which may not prove that an upstream service is reachable.
+
+`Data.BaseApi` owns HTTP transport, retry policy, and request diagnostics.
+Authenticated request methods remain available on it for existing consumers,
+but delegate token validation, session restoration/refresh, and Registry
+persistence to `Data.AuthSessionManager`. `Data.AuthService` owns auth-flow
+validation, endpoint resolution, and orchestration. Provider-specific login,
+registration, and QR request shapes live in `Data.AuthProviderRequests`, so
+adding or changing a provider contract does not require editing HTTP retry or
+session lifecycle logic. Existing callers can continue using `BaseApi` and
+`AuthService`; inject a compatible API object or request strategy in tests.

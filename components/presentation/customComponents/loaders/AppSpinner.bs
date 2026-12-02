@@ -1,0 +1,39 @@
+sub init()
+    m.spinner = m.top.findNode("spinner")
+    m.message = m.top.findNode("message")
+    updateSpinner()
+end sub
+
+sub updateSpinner(event = invalid as dynamic)
+    if m.spinner = invalid or m.message = invalid then return
+    theme = GetTheme()
+    size = m.top.size
+    if size <= 0 then size = theme.components.spinner.size
+    spinnerColor = m.top.spinnerColor
+    if spinnerColor = -1 then spinnerColor = ThemeColor(theme.components.spinner.color)
+    textColor = m.top.textColor
+    if textColor = -1 then textColor = ThemeColor(theme.colors.textSecondary)
+
+    m.spinner.width = size
+    m.spinner.height = size
+    m.spinner.numSegments = theme.components.spinner.segments
+    m.spinner.color = spinnerColor
+    hasText = m.top.text <> ""
+    spinnerX = (m.top.width - size) / 2
+    messageX = 0
+    if hasText
+        spinnerX = 0
+        messageX = size + 12
+    end if
+    m.spinner.translation = [spinnerX, (m.top.height - size) / 2]
+    if m.top.isSpinning then m.spinner.control = "start" else m.spinner.control = "stop"
+
+    m.message.text = m.top.text
+    m.message.color = textColor
+    m.message.font = CreateThemeFont(theme.typography.fonts.regular, theme.typography.sizes.body)
+    m.message.width = m.top.width - messageX
+    m.message.height = m.top.height
+    m.message.translation = [messageX, 0]
+    m.message.horizAlign = "left"
+    m.message.visible = hasText
+end sub

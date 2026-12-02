@@ -1,0 +1,76 @@
+function GetDesignTokenDefaults() as object
+    return {
+        spacing: {
+            buttonHorizontal: 32
+            badgeHorizontal: 12
+            badgeVertical: 6
+        }
+        radii: {
+            button: 40
+            badge: 6
+        }
+        typography: {
+            sizes: {
+                onboardingTitle: 56
+                onboardingSubtitle: 32
+                onboardingFeatureTitle: 36
+                onboardingBody: 24
+            }
+        }
+        components: {
+            buttons: {
+                primary: {
+                    normal: { background: "surface", text: "textPrimary", border: "surface", borderWidth: 0 }
+                    focused: { background: "accent", text: "textPrimary", border: "focus", borderWidth: 0 }
+                    pressed: { background: "focus", text: "textPrimary", border: "focus", borderWidth: 0 }
+                    disabled: { background: "disabled", text: "textSecondary", border: "disabled", borderWidth: 0 }
+                }
+                secondary: {
+                    normal: { background: "surface", text: "textPrimary", border: "surface", borderWidth: 0 }
+                    focused: { background: "accent", text: "textPrimary", border: "focus", borderWidth: 0 }
+                    pressed: { background: "focus", text: "textPrimary", border: "focus", borderWidth: 0 }
+                    disabled: { background: "disabled", text: "textSecondary", border: "disabled", borderWidth: 0 }
+                }
+                outlined: {
+                    normal: { background: "background", text: "textPrimary", border: "focus", borderWidth: 2 }
+                    focused: { background: "accent", text: "textPrimary", border: "focus", borderWidth: 4 }
+                    pressed: { background: "focus", text: "textPrimary", border: "focus", borderWidth: 4 }
+                    disabled: { background: "disabled", text: "textSecondary", border: "disabled", borderWidth: 0 }
+                }
+                text: {
+                    normal: { background: "background", text: "textPrimary", border: "background", borderWidth: 0 }
+                    focused: { background: "accent", text: "textPrimary", border: "focus", borderWidth: 4 }
+                    pressed: { background: "focus", text: "textPrimary", border: "focus", borderWidth: 4 }
+                    disabled: { background: "disabled", text: "textSecondary", border: "disabled", borderWidth: 0 }
+                }
+                disabled: {
+                    normal: { background: "disabled", text: "textSecondary", border: "disabled", borderWidth: 0 }
+                    focused: { background: "disabled", text: "textSecondary", border: "disabled", borderWidth: 0 }
+                    pressed: { background: "disabled", text: "textSecondary", border: "disabled", borderWidth: 0 }
+                    disabled: { background: "disabled", text: "textSecondary", border: "disabled", borderWidth: 0 }
+                }
+            }
+            labels: {
+                display: { size: "display", color: "textPrimary", font: "semibold" }
+                heading: { size: "heading", color: "textPrimary", font: "bold" }
+                subtitle: { size: "title", color: "textSecondary", font: "medium" }
+                title: { size: "title", color: "textPrimary", font: "semibold" }
+                body: { size: "body", color: "textPrimary", font: "regular" }
+                caption: { size: "caption", color: "textSecondary", font: "regular" }
+                button: { size: "button", color: "textPrimary", font: "medium" }
+                badge: { size: "caption", color: "textPrimary", font: "medium" }
+                onboardingTitle: { size: "onboardingTitle", color: "textPrimary", font: "semibold" }
+                onboardingSubtitle: { size: "onboardingSubtitle", color: "textSecondary", font: "medium" }
+                onboardingFeatureTitle: { size: "onboardingFeatureTitle", color: "textPrimary", font: "medium" }
+                onboardingBody: { size: "onboardingBody", color: "textSecondary", font: "regular" }
+            }
+            badges: {
+                neutral: { background: "surface", text: "textPrimary", border: "surface", borderWidth: 0 }
+                accent: { background: "accent", text: "textPrimary", border: "accent", borderWidth: 0 }
+                muted: { background: "background", text: "textSecondary", border: "surface", borderWidth: 1 }
+            }
+            background: { overlayColor: "background", overlayOpacity: 0.48 }
+            spinner: { color: "accent", size: 40, segments: 12 }
+        }
+    }
+end function

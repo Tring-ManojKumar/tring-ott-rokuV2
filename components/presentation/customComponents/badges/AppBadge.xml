@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<component name="AppBadge" extends="Group">
+    <interface>
+        <field id="text" type="string" value="" onChange="updateBadge" />
+        <field id="variant" type="string" value="neutral" onChange="updateBadge" />
+        <field id="width" type="float" value="96" onChange="updateBadge" />
+        <field id="height" type="float" value="32" onChange="updateBadge" />
+        <field id="backgroundColor" type="integer" value="-1" onChange="updateBadge" />
+        <field id="textColor" type="integer" value="-1" onChange="updateBadge" />
+        <field id="borderColor" type="integer" value="-1" onChange="updateBadge" />
+        <field id="borderWidth" type="float" value="-1" onChange="updateBadge" />
+        <field id="cornerRadius" type="float" value="-1" onChange="updateBadge" />
+        <field id="fontSize" type="integer" value="0" onChange="updateBadge" />
+    </interface>
+    <children>
+        <Rectangle id="background" width="0" height="0" color="0x00000000" />
+        <Label id="badgeLabel" width="0" height="0" horizAlign="center" vertAlign="center" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/rokuCore/theme/ThemeProvider.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/GeneratedTheme.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Theme.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Colors.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Typography.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Effects.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/components/BadgeTheme.bs" />
+    <script type="text/brightscript" uri="AppBadge.bs" />
+</component>

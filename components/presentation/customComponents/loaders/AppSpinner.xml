@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<component name="AppSpinner" extends="Group">
+    <interface>
+        <field id="width" type="float" value="160" onChange="updateSpinner" />
+        <field id="height" type="float" value="104" onChange="updateSpinner" />
+        <field id="size" type="float" value="-1" onChange="updateSpinner" />
+        <field id="text" type="string" value="" onChange="updateSpinner" />
+        <field id="textColor" type="integer" value="-1" onChange="updateSpinner" />
+        <field id="spinnerColor" type="integer" value="-1" onChange="updateSpinner" />
+        <field id="isSpinning" type="boolean" value="true" onChange="updateSpinner" />
+    </interface>
+    <children>
+        <BusySpinner id="spinner" width="40" height="40" numSegments="12" />
+        <Label id="message" width="160" height="40" horizAlign="center" vertAlign="center" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/rokuCore/theme/ThemeProvider.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/GeneratedTheme.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Theme.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Colors.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Typography.bs" />
+    <script type="text/brightscript" uri="AppSpinner.bs" />
+</component>

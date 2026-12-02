@@ -4,6 +4,7 @@
 
     <interface>
         <field id="navigationEvent" type="assocarray" alwaysNotify="true" onChange="onNavigationEventChanged" />
+        <field id="analyticsEvent" type="assocarray" alwaysNotify="true" onChange="onAnalyticsEventChanged" />
     </interface>
 
     <script type="text/brightscript" uri="../../utils/theme/GeneratedTheme.bs" />

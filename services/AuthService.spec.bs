@@ -1,4 +1,5 @@
 import "pkg:/services/AuthService.bs"
+import "pkg:/services/AuthProviderRequests.bs"
 
 namespace tests.services
     class CapturingAuthApi
@@ -107,6 +108,42 @@ namespace tests.services
             service = new DataLayer.AuthService(api, globalNode)
             m.assertTrue(service.signIn("user@example.com", "long-password").ok)
             m.assertTrue(Instr(1, api.postUrl, "staging-v2.inplayer.com") > 0)
+        end function
+    end class
+
+    @suite("Authentication provider request strategies")
+    class AuthProviderRequestsTests extends rooibos.BaseTestSuite
+        @describe("Cleeng request formats")
+        @it("builds JSON sign-in requests")
+        function buildsCleengSignInRequest()
+            strategy = new DataLayer.AuthProviderRequests()
+            request = strategy.signIn("cleeng", "user@example.com", "password", "unused-client", "publisher-1")
+
+            m.assertEqual(request.method, "POST")
+            m.assertEqual(request.headers["Content-Type"], "application/json")
+            m.assertEqual(request.body.email, "user@example.com")
+            m.assertEqual(request.body.publisherId, "publisher-1")
+        end function
+
+        @describe("QR request formats")
+        @it("keeps the custom provider code in the URL path")
+        function buildsCustomQrCheckRequest()
+            strategy = new DataLayer.AuthProviderRequests()
+            request = strategy.checkQrCode("custom", "https://auth.example/check/{{code}}", "123456", "device-1", "")
+
+            m.assertEqual(request.method, "GET")
+            m.assertEqual(request.url, "https://auth.example/check/123456")
+        end function
+
+        @it("sends the Cleeng QR check values as query parameters")
+        function buildsCleengQrCheckRequest()
+            strategy = new DataLayer.AuthProviderRequests()
+            request = strategy.checkQrCode("cleeng", "https://auth.example/check", "123456", "device-1", "broadcaster-1")
+
+            m.assertEqual(request.method, "GET")
+            m.assertEqual(request.query.deviceId, "device-1")
+            m.assertEqual(request.query.code, "123456")
+            m.assertEqual(request.query.broadcasterId, "broadcaster-1")
         end function
     end class
 end namespace

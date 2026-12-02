@@ -17,11 +17,10 @@
         <function name="setInitialFocus" />
     </interface>
     <children>
-        <Poster uri="pkg:/assets/images/auth-bg.png" width="1920" height="1080" loadWidth="1920" loadHeight="1080" loadDisplayMode="scaleToFill" />
-        <Rectangle width="1920" height="1080" color="0x00000080" />
+        <AppBackground id="authBackground" width="1920" height="1080" imageUri="pkg:/assets/images/auth-bg.png" overlayColor="0x000000FF" overlayOpacity="0.5" />
         <Poster uri="pkg:/assets/images/app_icon.png" translation="[1500, 70]" width="280" height="90" loadWidth="280" loadHeight="90" loadDisplayMode="scaleToFit" />
-        <Label id="heading" translation="[140, 180]" width="1640" height="72" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
-        <Label id="description" translation="[140, 260]" width="1640" height="56" color="0xFFFCFCFF" font="font:MediumSystemFont" />
+        <AppLabel id="heading" translation="[140, 180]" width="1640" height="72" variant="heading" />
+        <AppLabel id="description" translation="[140, 260]" width="1640" height="56" variant="body" />
         <AppButton id="signInButton" translation="[440, 936]" width="314" height="70" text="Sign In" variant="primary" />
         <AppButton id="signUpButton" translation="[774, 936]" width="314" height="70" text="Sign Up" variant="secondary" />
         <AppButton id="guestButton" translation="[1108, 936]" width="314" height="70" text="Continue As Guest" variant="secondary" />

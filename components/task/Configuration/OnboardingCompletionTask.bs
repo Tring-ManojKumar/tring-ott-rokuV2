@@ -1,4 +1,5 @@
 import "pkg:/data/repositories/StartupStateRepositoryImpl.bs"
+import "pkg:/utils/logging/Logger.bs"
 
 sub init()
     m.top.functionName = "execute"
@@ -6,8 +7,15 @@ end sub
 
 sub execute()
     m.top.requestState = "LOADING"
+    configId = m.top.configId
+    if configId = invalid or configId.Trim() = ""
+        AppLogWarn("OnboardingCompletionTask", "Config ID is missing; completing without a Registry seen marker.")
+        m.top.completed = true
+        m.top.requestState = "SUCCESS"
+        return
+    end if
     repository = new DataLayer.StartupStateRepositoryImpl()
-    m.top.completed = repository.markOnboardingCompleted(m.top.configId)
+    m.top.completed = repository.markOnboardingCompleted(configId)
     if m.top.completed
         m.top.requestState = "SUCCESS"
     else

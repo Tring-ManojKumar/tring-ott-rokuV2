@@ -13,5 +13,19 @@ namespace tests.components
             m.top.isSpinning = false
             m.assertEqual(spinner.control, "stop")
         end function
+
+        @describe("theme colors")
+        @it("parses string colors and accepts native integer colors")
+        function parsesThemeColorValues()
+            m.assertEqual(ThemeColor("#123456"), &h123456FF)
+            m.assertEqual(ThemeColor("12345678"), &h12345678)
+            m.assertEqual(ThemeColor(&h12345678), &h12345678)
+        end function
+
+        @it("uses the fallback color for invalid theme values")
+        function fallsBackForInvalidThemeColor()
+            m.assertEqual(ThemeColor(invalid), &hFFFFFFFF)
+            m.assertEqual(ThemeColor("not-a-color"), &hFFFFFFFF)
+        end function
     end class
 end namespace

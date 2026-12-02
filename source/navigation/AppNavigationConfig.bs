@@ -14,6 +14,13 @@ namespace AppNavigationConfig
         routes[AppRoutes.SIGN_IN] = "SignInScreen"
         routes[AppRoutes.SIGN_UP] = "SignUpScreen"
         routes[AppRoutes.QR_AUTH] = "QRCodeScreen"
+        routes[AppRoutes.MOVIES] = "MenuDestinationScreen"
+        routes[AppRoutes.WEB_SERIES] = "MenuDestinationScreen"
+        routes[AppRoutes.LIVE_TV] = "MenuDestinationScreen"
+        routes[AppRoutes.SEARCH] = "MenuDestinationScreen"
+        routes[AppRoutes.MY_ACCOUNT] = "MenuDestinationScreen"
+        routes[AppRoutes.SWITCH_PROFILE] = "MenuDestinationScreen"
+        routes[AppRoutes.MENU_DESTINATION] = "MenuDestinationScreen"
 
         return {
             initialRoute: AppRoutes.AUTH_CHECK

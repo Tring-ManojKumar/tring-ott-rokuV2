@@ -16,9 +16,6 @@
         <field id="frameworkExited" type="boolean" value="false" alwaysNotify="true" />
         <field id="frameworkDestroyed" type="boolean" value="false" alwaysNotify="true" />
         <field id="frameworkCleanupRequested" type="boolean" value="false" alwaysNotify="true" onChange="onFrameworkCleanupRequested" />
-        <field id="primaryButtonText" type="string" value="Explore" onChange="updatePrimaryButton" />
-        <field id="primaryButtonWidth" type="float" value="340" onChange="updatePrimaryButton" />
-        <field id="primaryButtonHeight" type="float" value="72" onChange="updatePrimaryButton" />
         <function name="setInitialFocus" />
     </interface>
 
@@ -30,6 +27,15 @@
 
     <children>
 
+        <Poster
+            id="menuTranslucencyPreview"
+            width="1920"
+            height="1080"
+            uri="pkg:/assets/images/onboarding-page-1.png"
+            loadDisplayMode="scaleToFill"
+            opacity="0.2"
+        />
+        <Poster id="appLogo" translation="[48, 62]" width="180" height="64" uri="pkg:/assets/images/onboarding_logo.png" loadDisplayMode="scaleToFit" />
         <AppLabel id="heading" translation="[90, 0]" width="1000" height="52" text="Browse" variant="heading" />
         <RowList
             id="homeRows"
@@ -44,18 +50,9 @@
             numRows="2"
             focusable="true"
         />
-        <AppButton id="contentActionButton" width="280" height="48" variant="primary" visible="false" />
-        <HomeActionButton
-            id="marketButton"
-            translation="[90, 990]"
-            width="340"
-            height="72"
-            text="Explore"
-            visible="true"
-        />
-
         <ImageGallery id="imageGallery" visible="false" />
         <RequestStateController id="requestController" translation="[540, 280]" />
+        <MenuBar id="menuBar" translation="[40, 280]" />
 
         <RowListViewModel id="viewModel" />
 

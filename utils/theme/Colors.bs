@@ -8,16 +8,34 @@ function GetThemeColors(theme as object) as object
 
 end function
 
-function ThemeColor(value as string) as integer
+function ThemeColor(value as dynamic) as integer
+    if value = invalid then return &hFFFFFFFF
 
-    color = value
+    valueType = LCase(type(value))
+    if valueType = "integer" or valueType = "roint" or valueType = "longinteger" or valueType = "rolonginteger"
+        return value
+    end if
+
+    if valueType <> "string" and valueType <> "rostring" then return &hFFFFFFFF
+    color = value.ToStr()
+    if color = "" then return &hFFFFFFFF
+
     if left(color, 1) = "#"
         color = mid(color, 2)
+    else if LCase(left(color, 2)) = "0x" or LCase(left(color, 2)) = "&h"
+        color = mid(color, 3)
     end if
 
     if len(color) = 6
         color = color + "FF"
     end if
+    if len(color) <> 8 then return &hFFFFFFFF
+
+    validHex = "0123456789abcdef"
+    for index = 1 to len(color)
+        if Instr(1, validHex, LCase(mid(color, index, 1))) = 0 then return &hFFFFFFFF
+    end for
+
     ' Parse the hex digits directly. Val("&H...") uses decimal parsing and
     ' returns 0 for these theme strings on Roku.
     return Val(color, 16)

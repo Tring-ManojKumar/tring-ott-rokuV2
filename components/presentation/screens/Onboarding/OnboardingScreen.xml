@@ -16,6 +16,7 @@
         <field id="frameworkCleanupRequested" type="boolean" value="false" alwaysNotify="true" onChange="onCleanupRequested" />
         <function name="setInitialFocus" />
         <function name="buildCompletionAnalyticsEvent" />
+        <function name="buildCompletionNavigationEvent" />
     </interface>
     <children>
     <Rectangle width="1920" height="1080" color="0x0C111BFF" />
@@ -63,8 +64,6 @@
     <AppButton id="getStartedButton" translation="[100, 908]" width="320" height="72" variant="primary"
     cornerRadius="36" borderWidth="0" focusedBorderWidth="0" fontSize="24"
     iconUri="pkg:/assets/images/right_chevron.png" iconWidth="24" iconHeight="24" iconGap="8" iconPosition="right" />
-    
-    <OnboardingCompletionTask id="completionTask" />
 </children>
     <script type="text/brightscript" uri="OnboardingScreen.bs" />
 </component>

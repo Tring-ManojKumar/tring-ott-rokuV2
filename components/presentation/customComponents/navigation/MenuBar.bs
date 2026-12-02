@@ -1,0 +1,542 @@
+import "pkg:/source/navigation/AppRoutes.bs"
+import "pkg:/source/navigation/NavigationEvents.bs"
+import "pkg:/source/rokuCore/ConfigurationProvider.bs"
+import "pkg:/utils/effects/NodeEffects.bs"
+
+sub init()
+    m.panelMask = m.top.findNode("panelMask")
+    m.surface = m.top.findNode("panelSurface")
+    m.rowsHost = m.top.findNode("menuRows")
+    m.rows = []
+    m.items = []
+    m.expansionAnimations = {}
+    m.lastRenderedIndex = invalid
+    m.layoutExpanded = invalid
+    m.top.focusable = true
+    if m.global <> invalid
+        m.global.observeField("appConfig", "onAppConfigChanged")
+        if m.global.appConfig <> invalid
+            configureMenu(m.global.appConfig)
+        else
+            rebuildRows()
+        end if
+    else
+        rebuildRows()
+    end if
+    m.panelMask.maskSize = [260, 520]
+    updatePanelMask()
+    setActiveRoute()
+end sub
+
+sub updatePanelMask()
+    maskUri = "pkg:/assets/images/menu_mask_Col.png"
+    if m.top.expanded then maskUri = "pkg:/assets/images/menu_mask_Exp.png"
+    m.panelMask.maskUri = maskUri
+end sub
+
+sub onPanelWidthAnimationStateChanged(event as object)
+    if event.getData() <> "stopped" then return
+    panelWidth = GetTheme().components.menu.collapsedPanelWidth
+    if m.top.expanded then panelWidth = GetTheme().components.menu.panelWidth
+    if m.surface.width < panelWidth - 1 or m.surface.width > panelWidth + 1 then return
+    if not m.top.expanded then updatePanelMask()
+    m.panelMask.maskSize = [panelWidth, GetTheme().components.menu.panelHeight]
+end sub
+
+function buildMenuItems(appConfig as dynamic) as object
+    items = []
+    if not isMenuAA(appConfig) then return items
+    hasHome = false
+    hasSearch = false
+    strings = m.global.strings
+    if isMenuArray(appConfig.content) and appConfig.content.Count() > 0
+        homeLabel = localizedMenuLabel(strings, "HOME", "Home")
+        items.Push({ label: homeLabel, route: AppRoutes.HOME, kind: "home" })
+        hasHome = true
+    end if
+
+    if isMenuArray(appConfig.menu)
+        index = 0
+        for each configItem in appConfig.menu
+            if isMenuAA(configItem)
+                label = getMenuLabel(configItem)
+                if label <> ""
+                    pageType = LCase(getMenuString(configItem, ["pageType", "page_type"]))
+                    itemType = LCase(getMenuString(configItem, ["type"]))
+                    if LCase(label) = "switch accounts"
+                        items.Push({
+                            label: label
+                            route: AppRoutes.SWITCH_PROFILE
+                            kind: "switchAccounts"
+                            menuItem: configItem
+                        })
+                    else if pageType = "home"
+                        if hasHome
+                            items[0].label = label
+                        else
+                            items.Push({ label: label, route: AppRoutes.HOME, kind: "home", menuItem: configItem })
+                            hasHome = true
+                        end if
+                    else if pageType = "search" or itemType = "search"
+                        if not hasSearch
+                            items.Push({
+                                label: label
+                                route: AppRoutes.SEARCH
+                                kind: "search"
+                                menuItem: configItem
+                            })
+                            hasSearch = true
+                        end if
+                    else if pageType = "profile"
+                        items.Push({
+                            label: label
+                            route: AppRoutes.MY_ACCOUNT
+                            kind: "profile"
+                            menuItem: configItem
+                        })
+                    else
+                        routeKey = "api-menu-" + index.ToStr()
+                        items.Push({
+                            label: label
+                            route: routeKey
+                            kind: "api"
+                            menuItem: configItem
+                        })
+                    end if
+                end if
+            end if
+            index = index + 1
+        end for
+    end if
+
+    features = appConfig.features
+    if not hasSearch and isMenuAA(features) and isMenuString(features.searchPlaylist)
+        items.Push({
+            label: localizedMenuLabel(strings, "SEARCH", "Search")
+            route: AppRoutes.SEARCH
+            kind: "search"
+            playlistId: features.searchPlaylist
+        })
+    end if
+
+    hasSwitchAccounts = false
+    for each item in items
+        if item.kind = "switchAccounts" then hasSwitchAccounts = true
+    end for
+    if not hasSwitchAccounts
+        items.Push({
+            label: "Switch accounts"
+            route: AppRoutes.SWITCH_PROFILE
+            kind: "switchAccounts"
+        })
+    end if
+    return items
+end function
+
+function localizedMenuLabel(strings as dynamic, key as string, fallback as string) as string
+    if isMenuAA(strings) and isMenuString(strings[key]) then return strings[key].Trim()
+    return fallback
+end function
+
+function getMenuItemContentId(menuItem as dynamic) as string
+    return getMenuString(menuItem, ["contentId", "content_id"])
+end function
+
+function getPlaylistUrl(contentId as string) as string
+    endpoint = RokuCore.GetApiEndpoint("playlist")
+    baseUrl = RokuCore.GetApiBaseUrl("content")
+    if endpoint = invalid or baseUrl = invalid or contentId = "" then return ""
+    endpointText = endpoint.ToStr()
+    if Instr(1, endpointText, "{{content-id}}") = 0 then return ""
+    return baseUrl.ToStr() + endpointText.Replace("{{content-id}}", contentId)
+end function
+
+function isMenuAA(value as dynamic) as boolean
+    if value = invalid then return false
+    valueType = LCase(type(value))
+    return valueType = "roassociativearray" or valueType = "associativearray"
+end function
+
+function isMenuArray(value as dynamic) as boolean
+    if value = invalid then return false
+    valueType = LCase(type(value))
+    return valueType = "roarray" or valueType = "array"
+end function
+
+function isMenuString(value as dynamic) as boolean
+    if value = invalid then return false
+    valueType = LCase(type(value))
+    return (valueType = "string" or valueType = "rostring") and value.Trim() <> ""
+end function
+
+function getMenuString(source as dynamic, keys as object) as string
+    if not isMenuAA(source) then return ""
+    for each key in keys
+        if source.doesExist(key)
+            value = source[key]
+            if isMenuString(value) then return value.Trim()
+        end if
+    end for
+    return ""
+end function
+
+function getMenuLabel(item as dynamic) as string
+    return getMenuString(item, ["label", "title", "name"])
+end function
+
+function getDefaultMenuIcon(label as string) as string
+    normalized = LCase(label.Trim())
+    if normalized = "home" then return "pkg:/assets/images/home_icon.png"
+    if normalized = "search" then return "pkg:/assets/images/search_icon.png"
+    if normalized = "switch accounts" then return "pkg:/assets/images/profile_icon.png"
+    if normalized = "profile" or normalized = "my account" or normalized = "account"
+        return "pkg:/assets/images/myAccount_icon.png"
+    end if
+    if Instr(1, normalized, "movie") > 0 then return "pkg:/assets/images/movie_icon.png"
+    if Instr(1, normalized, "podcast") > 0 or Instr(1, normalized, "series") > 0
+        return "pkg:/assets/images/webSeries_icon.png"
+    end if
+    return ""
+end function
+
+sub onAppConfigChanged(event as object)
+    configureMenu(event.getData())
+end sub
+
+function configureMenu(appConfig as dynamic) as boolean
+    m.appConfig = appConfig
+    m.items = buildMenuItems(appConfig)
+    rebuildRows()
+    setActiveRoute()
+    menuCount = 0
+    contentCount = 0
+    if isMenuAA(appConfig)
+        if isMenuArray(appConfig.menu) then menuCount = appConfig.menu.Count()
+        if isMenuArray(appConfig.content) then contentCount = appConfig.content.Count()
+    end if
+    AppLogInfo("MenuBar", "Menu config entries=" + menuCount.ToStr() + ", content sections=" + contentCount.ToStr() + ", rendered entries=" + m.items.Count().ToStr())
+    return true
+end function
+
+sub rebuildRows()
+    if m.rowsHost = invalid then return
+    while m.rowsHost.getChildCount() > 0
+        m.rowsHost.removeChild(m.rowsHost.getChild(0))
+    end while
+    m.rows = []
+
+    for index = 0 to m.items.Count() - 1
+        row = CreateObject("roSGNode", "Group")
+        row.width = 182
+        row.height = 32
+
+        iconUri = getMenuString(m.items[index], ["iconUrl", "icon_uri", "icon"])
+        if iconUri = "" and m.items[index].menuItem <> invalid
+            apiIconUri = getMenuString(m.items[index].menuItem, ["iconUrl", "icon_uri", "icon"])
+            if apiIconUri <> "" then iconUri = apiIconUri
+        end if
+        if iconUri = "" then iconUri = getDefaultMenuIcon(getMenuLabel(m.items[index]))
+        icon = CreateObject("roSGNode", "Poster")
+        icon.width = 24
+        icon.height = 24
+        icon.translation = [0, 4]
+        icon.loadDisplayMode = "scaleToFit"
+        icon.visible = iconUri <> ""
+        if iconUri <> "" then icon.uri = iconUri
+        row.appendChild(icon)
+
+        fallbackIcon = CreateObject("roSGNode", "Label")
+        fallbackIcon.width = 24
+        fallbackIcon.height = 32
+        fallbackIcon.translation = [0, 0]
+        fallbackIcon.horizAlign = "center"
+        fallbackIcon.vertAlign = "center"
+        fallbackIcon.text = Left(getMenuLabel(m.items[index]), 1)
+        fallbackIcon.visible = iconUri = ""
+        row.appendChild(fallbackIcon)
+
+        label = CreateObject("roSGNode", "Label")
+        label.id = "menuLabel" + index.ToStr()
+        label.translation = [44, 0]
+        label.width = 138
+        label.height = 32
+        label.horizAlign = "left"
+        label.vertAlign = "center"
+        label.text = getMenuLabel(m.items[index])
+        row.appendChild(label)
+
+        m.rowsHost.appendChild(row)
+        m.rows.Push({
+            row: row
+            icon: icon
+            fallbackIcon: fallbackIcon
+            label: label
+            labelColorAnimation: invalid
+            labelOpacityAnimation: invalid
+        })
+    end for
+    updateMenu()
+end sub
+
+function focusMenu() as boolean
+    m.top.focusable = true
+    m.top.expanded = true
+    m.top.setFocus(true)
+    return m.top.hasFocus()
+end function
+
+sub setActiveRoute(event = invalid as dynamic)
+    route = m.top.selectedRoute
+    if not isMenuString(route) then route = AppRoutes.HOME
+    m.top.focusedIndex = 0
+    for index = 0 to m.items.Count() - 1
+        if m.items[index].route = route
+            m.top.focusedIndex = index
+            exit for
+        end if
+    end for
+    updateMenu()
+end sub
+
+sub updateMenu(event = invalid as dynamic)
+    if m.surface = invalid then return
+    theme = GetTheme()
+    menuTheme = theme.components.menu
+    colors = theme.colors
+    if menuTheme = invalid then return
+    panelWidth = menuTheme.collapsedPanelWidth
+    if m.top.expanded then panelWidth = menuTheme.panelWidth
+    panelHeight = menuTheme.panelHeight
+    panelTransition = m.layoutExpanded <> invalid and m.layoutExpanded <> m.top.expanded
+    if m.layoutExpanded = invalid
+        m.top.width = panelWidth
+        m.surface.width = panelWidth
+        m.panelMask.maskSize = [panelWidth, panelHeight]
+    else if panelTransition
+        animate = RokuCore.ShouldAnimateNodeEffects(m.global)
+        if animate
+            if m.top.expanded then m.panelMask.maskUri = "pkg:/assets/images/menu_mask_Exp.png"
+            animateMenuTransition(panelWidth, panelHeight, 0.28)
+        else
+            m.top.width = panelWidth
+            m.surface.width = panelWidth
+            updatePanelMask()
+            m.panelMask.maskSize = [panelWidth, panelHeight]
+        end if
+    end if
+    m.layoutExpanded = m.top.expanded
+    m.surface.height = panelHeight
+    m.surface.color = ThemeColor(colors[menuTheme.background])
+    surfaceOpacity = menuTheme.backgroundOpacity / menuTheme.maskOpacity
+    if surfaceOpacity > 1 then surfaceOpacity = 1
+    m.surface.opacity = surfaceOpacity
+    rowCount = m.rows.Count()
+    if rowCount = 0 then return
+    rowHeight = menuTheme.rowHeight
+    rowGap = menuTheme.rowGap
+    availableHeight = panelHeight - (menuTheme.paddingTop * 2)
+    if rowCount > 1 and (rowCount * rowHeight) + ((rowCount - 1) * rowGap) > availableHeight
+        rowGap = (availableHeight - (rowCount * rowHeight)) / (rowCount - 1)
+        if rowGap < 4 then rowGap = 4
+    end if
+    contentHeight = (rowCount * rowHeight) + ((rowCount - 1) * rowGap)
+    startY = (panelHeight - contentHeight) / 2
+    if startY < menuTheme.paddingTop then startY = menuTheme.paddingTop
+    rowWidth = menuTheme.rowWidth
+    rowX = menuTheme.paddingHorizontal
+    if not m.top.expanded
+        rowWidth = panelWidth - 16
+        rowX = 8
+    end if
+    focusChanged = m.lastRenderedIndex <> invalid and m.lastRenderedIndex <> m.top.focusedIndex
+    animateLabel = focusChanged and RokuCore.ShouldAnimateNodeEffects(m.global)
+
+    for index = 0 to rowCount - 1
+        rowData = m.rows[index]
+        rowData.row.translation = [rowX, startY + (index * (rowHeight + rowGap))]
+        rowData.row.width = rowWidth
+        rowData.row.height = rowHeight
+        rowData.icon.translation = [0, (rowHeight - rowData.icon.height) / 2]
+        rowData.fallbackIcon.height = rowHeight
+        normalTextColor = ThemeColor(colors[menuTheme.text])
+        rowData.fallbackIcon.color = ThemeColor(colors[menuTheme.text])
+        rowData.fallbackIcon.opacity = menuTheme.inactiveOpacity
+        rowData.fallbackIcon.font = CreateThemeFont(theme.typography.fonts.medium, menuTheme.fontSize)
+        rowData.label.height = rowHeight
+        rowData.label.visible = m.top.expanded
+        rowData.label.font = CreateThemeFont(theme.typography.fonts.medium, menuTheme.fontSize)
+        isSelected = index = m.top.focusedIndex
+        if isSelected
+            selectedColor = ThemeColor(colors[menuTheme.selectedText])
+            if animateLabel
+                rowData.labelColorAnimation = RokuCore.ApplyNodeEffect(m.top, rowData.labelColorAnimation, rowData.label, "color", rowData.label.color, selectedColor, 0.2, true)
+                rowData.labelOpacityAnimation = RokuCore.ApplyNodeEffect(m.top, rowData.labelOpacityAnimation, rowData.label, "opacity", rowData.label.opacity, 1, 0.2, true)
+            else
+                rowData.label.color = selectedColor
+                rowData.label.opacity = 1
+            end if
+        else
+            if animateLabel and index = m.lastRenderedIndex
+                rowData.labelColorAnimation = RokuCore.ApplyNodeEffect(m.top, rowData.labelColorAnimation, rowData.label, "color", rowData.label.color, normalTextColor, 0.2, true)
+                rowData.labelOpacityAnimation = RokuCore.ApplyNodeEffect(m.top, rowData.labelOpacityAnimation, rowData.label, "opacity", rowData.label.opacity, menuTheme.inactiveOpacity, 0.2, true)
+            else
+                rowData.label.color = normalTextColor
+                rowData.label.opacity = menuTheme.inactiveOpacity
+            end if
+        end if
+        rowData.icon.blendColor = ThemeColor(colors[menuTheme.text])
+        rowData.icon.opacity = menuTheme.inactiveOpacity
+        rowData.fallbackIcon.color = ThemeColor(colors[menuTheme.text])
+        rowData.fallbackIcon.opacity = menuTheme.inactiveOpacity
+        if m.top.expanded
+            rowData.label.translation = [menuTheme.iconSize + menuTheme.iconLabelGap, 0]
+            rowData.label.width = rowWidth - menuTheme.iconSize - menuTheme.iconLabelGap
+            rowData.icon.translation = [0, (rowHeight - rowData.icon.height) / 2]
+            rowData.fallbackIcon.translation = [0, 0]
+            rowData.fallbackIcon.width = menuTheme.iconSize
+        else
+            rowData.icon.translation = [(rowWidth - rowData.icon.width) / 2, (rowHeight - rowData.icon.height) / 2]
+            rowData.fallbackIcon.translation = [0, 0]
+            rowData.fallbackIcon.width = rowWidth
+        end if
+    end for
+    m.lastRenderedIndex = m.top.focusedIndex
+end sub
+
+sub animateMenuTransition(targetWidth as float, targetHeight as float, duration as float)
+    if m.menuTransitionAnimation <> invalid
+        m.menuTransitionAnimation.unobserveField("state")
+        m.menuTransitionAnimation.control = "stop"
+        m.top.removeChild(m.menuTransitionAnimation)
+    end if
+
+    anim = CreateObject("roSGNode", "Animation")
+    anim.easeFunction = "outCubic"
+    anim.duration = duration
+    rootWidth = anim.createChild("FloatFieldInterpolator")
+    rootWidth.fieldToInterp = "width"
+    rootWidth.key = [0.0, 1.0]
+    rootWidth.keyValue = [m.top.width, targetWidth]
+    surfaceWidth = anim.createChild("FloatFieldInterpolator")
+    surfaceWidth.fieldToInterp = "panelSurface.width"
+    surfaceWidth.key = [0.0, 1.0]
+    surfaceWidth.keyValue = [m.surface.width, targetWidth]
+    maskSize = anim.createChild("Vector2DFieldInterpolator")
+    maskSize.fieldToInterp = "panelMask.maskSize"
+    maskSize.key = [0.0, 1.0]
+    maskSize.keyValue = [m.panelMask.maskSize, [targetWidth, targetHeight]]
+
+    m.top.appendChild(anim)
+    anim.observeField("state", "onPanelWidthAnimationStateChanged")
+    m.menuTransitionAnimation = anim
+    anim.control = "start"
+end sub
+
+function handleMenuKey(key as string, press = true as boolean) as boolean
+    if not press then return false
+    if key = "up"
+        if m.top.focusedIndex > 0 then m.top.focusedIndex = m.top.focusedIndex - 1
+        return true
+    else if key = "down"
+        if m.top.focusedIndex < m.items.Count() - 1 then m.top.focusedIndex = m.top.focusedIndex + 1
+        return true
+    else if key = "right"
+        if not m.top.expanded
+            m.top.expanded = true
+            return true
+        end if
+        m.top.expanded = false
+        return false
+    else if key = "left"
+        if m.top.expanded
+            m.top.expanded = false
+            return true
+        end if
+        return false
+    else if key = "OK"
+        event = buildMenuNavigationEvent(m.top.focusedIndex)
+        if event = invalid then return false
+        scene = m.top.getScene()
+        if scene = invalid or not scene.hasField("navigationEvent") then return false
+        scene.navigationEvent = event
+        return true
+    end if
+    return false
+end function
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    return handleMenuKey(key, press)
+end function
+
+function buildMenuNavigationEvent(index as integer) as dynamic
+    if index < 0 or index >= m.items.Count() then return invalid
+    item = m.items[index]
+    events = new NavigationEvents()
+    if item.kind = "home" then return events.reset(AppRoutes.HOME)
+    if item.kind = "search"
+        return buildMenuDestinationEvent(events, AppRoutes.SEARCH, {
+            menuRoute: item.route
+            title: item.label
+            destinationKind: "search"
+            playlistId: item.playlistId
+            menuItem: item.menuItem
+        })
+    end if
+    if item.kind = "profile"
+        return buildMenuDestinationEvent(events, AppRoutes.MY_ACCOUNT, {
+            menuRoute: item.route
+            title: item.label
+            destinationKind: "profile"
+            menuItem: item.menuItem
+        })
+    end if
+    if item.kind = "switchAccounts"
+        return buildMenuDestinationEvent(events, AppRoutes.SWITCH_PROFILE, {
+            menuRoute: item.route
+            title: item.label
+            destinationKind: "switchProfile"
+        })
+    end if
+    menuItem = item.menuItem
+    if item.kind <> "api" or not isMenuAA(menuItem) then return invalid
+    pageType = LCase(getMenuString(menuItem, ["pageType", "page_type"]))
+    if pageType = "home" then return events.reset(AppRoutes.HOME)
+    if pageType = "search"
+        return buildMenuDestinationEvent(events, AppRoutes.SEARCH, {
+            menuRoute: item.route
+            title: item.label
+            destinationKind: "search"
+            menuItem: menuItem
+        })
+    end if
+    if pageType = "profile"
+        return buildMenuDestinationEvent(events, AppRoutes.MY_ACCOUNT, {
+            menuRoute: item.route
+            title: item.label
+            destinationKind: "profile"
+            menuItem: menuItem
+        })
+    end if
+    itemType = LCase(getMenuString(menuItem, ["type"]))
+    if itemType <> "playlist" and itemType <> "media" then return invalid
+    contentId = getMenuItemContentId(menuItem)
+    if contentId = "" then return invalid
+    return buildMenuDestinationEvent(events, AppRoutes.MENU_DESTINATION, {
+        menuRoute: item.route
+        title: item.label
+        menuItem: menuItem
+        playlistUrl: getPlaylistUrl(contentId)
+    })
+end function
+
+function buildMenuDestinationEvent(events as object, route as string, params as object) as object
+    appConfig = m.appConfig
+    if appConfig = invalid and m.global <> invalid then appConfig = m.global.appConfig
+    if appConfig <> invalid then params.appConfig = appConfig
+    if m.top.selectedRoute = AppRoutes.HOME then return events.navigate(route, params)
+    return events.replace(route, params)
+end function
+
+sub cleanup()
+    if m.global <> invalid then m.global.unobserveField("appConfig")
+end sub

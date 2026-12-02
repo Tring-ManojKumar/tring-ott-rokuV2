@@ -125,11 +125,12 @@ end sub
 sub startSecondAppConfiguration()
     globalNode = GetGlobalAA()
     if m.homeConfigurationStarted then return
-    if globalNode.appConfig <> invalid
+    if globalNode.appConfigRequestCount > 1
         m.homeConfigurationStarted = true
         currentRoute = m.framework.getCurrentRoute()
         if currentRoute <> invalid and currentRoute.route = AppRoutes.HOME
             m.homeScreen = m.framework.getCurrentScreen()
+            configureActiveHomeMenu()
             return
         end if
         handled = routeToHome()
@@ -138,6 +139,7 @@ sub startSecondAppConfiguration()
             return
         end if
         m.homeScreen = m.framework.getCurrentScreen()
+        configureActiveHomeMenu()
         observeActiveScreenReadiness()
         return
     end if
@@ -169,7 +171,24 @@ sub onHomeConfigurationStateChanged(event as object)
         return
     end if
     m.homeScreen = m.framework.getCurrentScreen()
+    configureActiveHomeMenu()
     observeActiveScreenReadiness()
+end sub
+
+sub configureActiveHomeMenu()
+    currentRoute = m.framework.getCurrentRoute()
+    if currentRoute = invalid or currentRoute.route <> AppRoutes.HOME then return
+    screen = m.framework.getCurrentScreen()
+    if screen = invalid then return
+    menuBar = screen.findNode("menuBar")
+    if menuBar = invalid then return
+    globalNode = GetGlobalAA()
+    if globalNode = invalid or globalNode.appConfig = invalid
+        AppLogError("RootScene", "Cannot configure Home menu because app configuration is unavailable")
+        return
+    end if
+    menuBar.selectedRoute = AppRoutes.HOME
+    menuBar.callFunc("configureMenu", globalNode.appConfig)
 end sub
 
 function isAuthenticationEnabled(resolved as dynamic) as boolean
@@ -252,6 +271,7 @@ function routeToHome() as boolean
     if currentRoute <> invalid and currentRoute.route = AppRoutes.AUTH_CHECK
         return m.framework.replace(AppRoutes.HOME)
     end if
+    if currentRoute <> invalid and currentRoute.route = AppRoutes.HOME then return true
     return m.framework.navigate(AppRoutes.HOME)
 end function
 
@@ -380,7 +400,11 @@ sub onNavigationEventChanged(event as object)
             end if
         end if
         if currentRoute <> invalid and currentRoute.route = AppRoutes.HOME
-            if not m.homeConfigurationStarted then startSecondAppConfiguration()
+            if not m.homeConfigurationStarted
+                startSecondAppConfiguration()
+            else
+                configureActiveHomeMenu()
+            end if
         end if
     end if
 end sub
@@ -407,7 +431,10 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
 #endif
         handled = m.framework.handleEvent(m.navigationEvents.back())
-        if handled then observeActiveScreenReadiness()
+        if handled
+            focusHomeMenuAfterBack()
+            observeActiveScreenReadiness()
+        end if
         return handled
     end if
 
@@ -439,6 +466,18 @@ function onKeyEvent(key as string, press as boolean) as boolean
 
     return false
 end function
+
+sub focusHomeMenuAfterBack()
+    currentRoute = m.framework.getCurrentRoute()
+    if currentRoute = invalid or currentRoute.route <> AppRoutes.HOME then return
+    screen = m.framework.getCurrentScreen()
+    if screen = invalid then return
+    menuBar = screen.findNode("menuBar")
+    if menuBar = invalid then return
+    menuBar.selectedRoute = AppRoutes.HOME
+    menuBar.focusedIndex = 0
+    menuBar.callFunc("focusMenu")
+end sub
 
 sub applyTheme()
     if m.theme = invalid or m.theme.colors = invalid or m.sceneBackground = invalid then return

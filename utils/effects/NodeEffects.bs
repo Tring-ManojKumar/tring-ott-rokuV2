@@ -1,0 +1,72 @@
+namespace RokuCore
+    function IsLowEndDeviceModel(model as dynamic) as boolean
+        if model = invalid then return true
+        modelName = model.ToStr()
+        if modelName = "500X" or modelName = "8000X" then return true
+        modelNumber = modelName.Replace("X", "").Replace("N", "").Replace("C", "")
+        return modelNumber.ToInt() <= 4230
+    end function
+
+    function ShouldAnimateNodeEffects(globalNode as dynamic) as boolean
+        if globalNode = invalid then return true
+        if globalNode.hasField("nodeEffectsEnabled") then return globalNode.nodeEffectsEnabled
+
+        deviceInfo = CreateObject("roDeviceInfo")
+        enabled = true
+        if deviceInfo <> invalid then enabled = not IsLowEndDeviceModel(deviceInfo.GetModel())
+
+        globalNode.addField("nodeEffectsEnabled", "boolean", false)
+        globalNode.nodeEffectsEnabled = enabled
+        return enabled
+    end function
+
+    function ApplyNodeEffect(owner as dynamic, animation as dynamic, target as dynamic, fieldName as string, fromValue as dynamic, toValue as dynamic, duration as float, enabled as boolean) as dynamic
+        if target = invalid then return animation
+        if not enabled or owner = invalid or duration <= 0
+            target.setField(fieldName, toValue)
+            if animation <> invalid then animation.control = "stop"
+            return animation
+        end if
+
+        if animation = invalid
+            animation = CreateObject("roSGNode", "Animation")
+            if animation = invalid
+                target.setField(fieldName, toValue)
+                return invalid
+            end if
+            owner.appendChild(animation)
+        else
+            animation.control = "stop"
+            while animation.getChildCount() > 0
+                animation.removeChild(animation.getChild(0))
+            end while
+        end if
+
+        if fieldName = "color" or fieldName = "blendColor"
+            interpolator = CreateObject("roSGNode", "ColorFieldInterpolator")
+        else if IsNodeEffectVector(fromValue)
+            interpolator = CreateObject("roSGNode", "Vector2DFieldInterpolator")
+        else
+            interpolator = CreateObject("roSGNode", "FloatFieldInterpolator")
+        end if
+
+        fieldPath = fieldName
+        if not target.isSameNode(owner) and target.id <> ""
+            fieldPath = target.id + "." + fieldName
+        end if
+        interpolator.fieldToInterp = fieldPath
+        interpolator.key = [0, 1]
+        interpolator.keyValue = [fromValue, toValue]
+        animation.appendChild(interpolator)
+        animation.duration = duration
+        animation.easeFunction = "outCubic"
+        animation.control = "start"
+        return animation
+    end function
+
+    function IsNodeEffectVector(value as dynamic) as boolean
+        if value = invalid then return false
+        valueType = LCase(type(value))
+        return (valueType = "roarray" or valueType = "array") and value.Count() = 2
+    end function
+end namespace

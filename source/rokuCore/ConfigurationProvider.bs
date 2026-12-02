@@ -46,6 +46,7 @@ namespace RokuCore
         api = GetApiConfiguration()
         if api.endpoints = invalid
             if endpointName = "playlist" and api.defaultPlaylistUrl <> invalid then return api.defaultPlaylistUrl
+            if endpointName = "playlist" and api.playListUrl <> invalid then return api.playListUrl
             return api[endpointName + "Url"]
         end if
         return api.endpoints[endpointName]

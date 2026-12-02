@@ -1,85 +1,27 @@
 import "pkg:/config/AppConfig.bs"
-import "pkg:/source/navigation/NavigationEvents.bs"
 import "pkg:/source/navigation/AppRoutes.bs"
 
 sub init()
     AppLogInfo("HomeScreen", "Initialization started")
     m.grid = m.top.findNode("homeRows")
     m.grid.focusable = true
-    m.marketButton = m.top.findNode("marketButton")
-    m.contentActionButton = m.top.findNode("contentActionButton")
-    if m.marketButton = invalid
-        AppLogError("HomeScreen", "Market button node not found")
-    else
-        AppLogDebug("HomeScreen", "Market button node found")
-    end if
+    m.menuBar = m.top.findNode("menuBar")
+    if m.menuBar <> invalid then m.menuBar.selectedRoute = AppRoutes.HOME
     m.viewModel = m.top.findNode("viewModel")
     m.imageGallery = m.top.findNode("imageGallery")
     m.requestController = m.top.findNode("requestController")
-    m.items = []
     m.cleanedUp = false
     m.top.observeField("frameworkSuspended", "onFrameworkSuspended")
     m.top.observeField("frameworkResumed", "onFrameworkResumed")
+    m.top.observeField("focusedChild", "onFocusedChildChanged")
 
-    if m.marketButton <> invalid
-        m.marketButton.visible = true
-        m.marketButton.focusable = true
-    end if
-
-    m.top.observeField("focusedChild", "onHomeFocusChanged")
     m.viewModel.observeField("content", "onContentChanged")
     m.requestController.requestTask = m.viewModel
     m.requestController.observeField("fallbackVisible", "onFallbackVisibilityChanged")
     m.requestController.observeField("retryRequested", "onRetryRequested")
-    m.grid.observeField("rowItemSelected", "onGridItemSelected")
-    m.grid.observeField("rowItemFocused", "onGridItemFocused")
-    if m.marketButton <> invalid then m.marketButton.observeField("activated", "onMarketButtonActivated")
-    if m.contentActionButton <> invalid
-        m.contentActionButton.observeField("activated", "onContentActionButtonActivated")
-    end if
-    updatePrimaryButton()
 
     m.viewModel.playlistUrl = AppConfig.GetPlaylistUrl()
     m.viewModel.callFunc("loadPlaylist")
-end sub
-
-sub updatePrimaryButton(event = invalid as dynamic)
-    if m.marketButton = invalid then return
-    m.marketButton.text = m.top.primaryButtonText
-    m.marketButton.width = m.top.primaryButtonWidth
-    m.marketButton.height = m.top.primaryButtonHeight
-end sub
-
-sub onMarketButtonActivated(event as object)
-    scene = m.top.getScene()
-    if scene = invalid or not scene.hasField("navigationEvent") then return
-    events = new NavigationEvents()
-    scene.navigationEvent = events.navigate(AppRoutes.NETWORK_CHECK)
-end sub
-
-sub onContentActionButtonActivated(event as object)
-    buttonInfo = event.getData()
-    if buttonInfo <> invalid
-        if buttonInfo.doesExist("text")
-            AppLogInfo("HomeScreen", "Content action: " + buttonInfo.text)
-        end if
-    end if
-end sub
-
-sub onHomeFocusChanged(event as object)
-    if m.marketButton <> invalid then m.marketButton.callFunc("updateFocus")
-end sub
-
-sub onGridItemFocused(event as object)
-    selection = event.getData()
-    if selection = invalid or selection.Count() < 2 then return
-    rowIndex = selection[0]
-    itemIndex = selection[1]
-    content = m.grid.content
-    if content = invalid or rowIndex < 0 or rowIndex >= content.getChildCount() then return
-    row = content.getChild(rowIndex)
-    if itemIndex < 0 or itemIndex >= row.getChildCount() then return
-    updateContentActionButton(row.getChild(itemIndex))
 end sub
 
 sub onContentChanged(event as object)
@@ -87,115 +29,45 @@ sub onContentChanged(event as object)
     if content <> invalid
         m.grid.content = content
         m.grid.jumpToRowItem = [0, 0]
-        m.items = []
-        for rowIndex = 0 to content.getChildCount() - 1
-            row = content.getChild(rowIndex)
-            for itemIndex = 0 to row.getChildCount() - 1
-                item = row.getChild(itemIndex)
-                m.items.push(item)
-            end for
-        end for
-        if m.contentActionButton <> invalid
-            if m.items.count() > 0
-                updateContentActionButtonPosition()
-                updateContentActionButton(m.items[0])
-                m.contentActionButton.visible = true
-            else
-                m.contentActionButton.visible = false
-            end if
-        end if
-        if m.items.count() > 0 then m.top.isReady = true
+        if content.getChildCount() > 0 then m.top.isReady = true
     end if
-end sub
-
-sub updateContentActionButton(item as object)
-    if m.contentActionButton = invalid or item = invalid then return
-    mediaType = ""
-    contentType = ""
-    if item.hasField("media_type") then mediaType = getContentFieldString(item.getField("media_type"))
-    if item.hasField("content_type") then contentType = getContentFieldString(item.getField("content_type"))
-    m.contentActionButton.mediaType = mediaType
-    m.contentActionButton.contentType = contentType
-end sub
-
-function getContentFieldString(value as dynamic) as string
-    if value = invalid then return ""
-    valueType = LCase(type(value))
-    if valueType <> "string" and valueType <> "rostring" then return ""
-    return value
-end function
-
-sub updateContentActionButtonPosition()
-    if m.grid = invalid or m.contentActionButton = invalid then return
-
-    buttonX = m.grid.translation[0]
-    rowSize = m.grid.rowItemSize
-    buttonWidth = m.contentActionButton.width
-    if rowSize <> invalid and rowSize.Count() > 0 and buttonWidth > 0
-        gridWidth = rowSize[0]
-        if gridWidth > buttonWidth
-            buttonX = m.grid.translation[0] + (gridWidth - buttonWidth) / 2
-        end if
-    end if
-    gridHeight = 0
-    if rowSize <> invalid and rowSize.Count() > 1 then gridHeight = rowSize[1]
-    buttonY = m.grid.translation[1] + gridHeight + 20
-    m.contentActionButton.translation = [buttonX, buttonY]
 end sub
 
 function setInitialFocus() as boolean
-    if m.requestController <> invalid and m.requestController.fallbackVisible and m.requestController.retryVisible
-        if m.requestController.callFunc("focusRetry") then return true
-    end if
-    if m.grid = invalid then return false
-    m.grid.focusable = true
-    m.grid.setFocus(true)
-    if m.grid.hasFocus() then return true
-    if m.contentActionButton <> invalid
-        m.contentActionButton.setFocus(true)
-        if m.contentActionButton.hasFocus() then return true
-    end if
-    if m.marketButton <> invalid
-        m.marketButton.setFocus(true)
-        if m.marketButton.hasFocus() then return true
-    end if
-    return false
+    if m.menuBar = invalid then return false
+    return m.menuBar.callFunc("focusMenu")
 end function
 
 function onKeyEvent(key as string, press as boolean) as boolean
-    if not press or m.grid = invalid or m.marketButton = invalid or m.contentActionButton = invalid then return false
+    if not press or m.grid = invalid then return false
 
-    if key = "down" and m.grid.hasFocus()
-        focusPosition = m.grid.rowItemFocused
-        if focusPosition <> invalid and focusPosition.Count() > 0 and m.grid.content <> invalid
-            lastRow = m.grid.content.getChildCount() - 1
-            if focusPosition[0] >= lastRow
-                if m.contentActionButton.visible
-                    m.contentActionButton.setFocus(true)
-                    if m.contentActionButton.hasFocus() then return true
-                end if
-                m.marketButton.setFocus(true)
-                return m.marketButton.hasFocus()
-            end if
-        end if
+    if (key = "up" or key = "down") and m.menuBar <> invalid and isHomeMenuFocused()
+        return m.menuBar.callFunc("handleMenuKey", key, press)
     end if
 
-    if key = "up" and m.marketButton.hasFocus()
-        m.contentActionButton.setFocus(true)
-        return m.contentActionButton.hasFocus()
-    end if
-
-    if key = "up" and m.contentActionButton.hasFocus()
+    if key = "right" and m.menuBar <> invalid and isHomeMenuFocused()
+        if m.grid.content = invalid or m.grid.content.getChildCount() = 0 then return false
+        m.menuBar.expanded = false
+        m.menuBar.setFocus(false)
         m.grid.setFocus(true)
         return m.grid.hasFocus()
     end if
 
-    if key = "down" and m.contentActionButton.hasFocus()
-        m.marketButton.setFocus(true)
-        return m.marketButton.hasFocus()
+    if key = "left" and m.menuBar <> invalid and isHomeContentFocused()
+        return m.menuBar.callFunc("focusMenu")
     end if
 
     return false
+end function
+
+function isHomeMenuFocused() as boolean
+    if m.top.focusedChild = invalid or m.menuBar = invalid then return false
+    return m.top.focusedChild.isSameNode(m.menuBar)
+end function
+
+function isHomeContentFocused() as boolean
+    if m.top.focusedChild = invalid or m.grid = invalid then return false
+    return m.top.focusedChild.isSameNode(m.grid)
 end function
 
 sub onFallbackVisibilityChanged(event as object)
@@ -208,23 +80,18 @@ sub onFrameworkCleanupRequested(event as object)
     if not event.getData() then return
     if m.cleanedUp then return
     m.cleanedUp = true
+    if m.menuBar <> invalid then m.menuBar.callFunc("cleanup")
     if m.top <> invalid
         m.top.unobserveField("frameworkSuspended")
         m.top.unobserveField("frameworkResumed")
+        m.top.unobserveField("focusedChild")
     end if
-    if m.top <> invalid then m.top.unobserveField("focusedChild")
     if m.viewModel <> invalid then m.viewModel.unobserveField("content")
     if m.viewModel <> invalid then m.viewModel.callFunc("cleanup")
     if m.requestController <> invalid
         m.requestController.unobserveField("fallbackVisible")
         m.requestController.unobserveField("retryRequested")
     end if
-    if m.grid <> invalid
-        m.grid.unobserveField("rowItemSelected")
-        m.grid.unobserveField("rowItemFocused")
-    end if
-    if m.marketButton <> invalid then m.marketButton.unobserveField("activated")
-    if m.contentActionButton <> invalid then m.contentActionButton.unobserveField("activated")
     if m.requestController <> invalid then m.requestController.requestTask = invalid
 end sub
 
@@ -236,19 +103,19 @@ sub onFrameworkResumed(event as object)
     if event.getData() and m.viewModel <> invalid then m.viewModel.callFunc("resume")
 end sub
 
-sub onRetryRequested(event as object)
-    m.viewModel.callFunc("loadPlaylist")
+sub onFocusedChildChanged(event as object)
+    if m.menuBar = invalid then return
+    focusedNode = event.getData()
+<<<<<<< Updated upstream
+    expanded = focusedNode <> invalid and focusedNode.isSameNode(m.menuBar)
+    m.menuBar.expanded = expanded
+=======
+    if focusedNode <> invalid and focusedNode.isSameNode(m.menuBar)
+        m.menuBar.expanded = true
+    end if
+>>>>>>> Stashed changes
 end sub
 
-sub onGridItemSelected(event as object)
-    selection = event.getData()
-    if selection = invalid or selection.Count() < 2 then return
-    rowIndex = selection[0]
-    itemIndex = selection[1]
-    content = m.grid.content
-    if content = invalid or rowIndex < 0 or rowIndex >= content.getChildCount() then return
-    row = content.getChild(rowIndex)
-    if itemIndex < 0 or itemIndex >= row.getChildCount() then return
-    selectedItem = row.getChild(itemIndex)
-    updateContentActionButton(selectedItem)
+sub onRetryRequested(event as object)
+    m.viewModel.callFunc("loadPlaylist")
 end sub

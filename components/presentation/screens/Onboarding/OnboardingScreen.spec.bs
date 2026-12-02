@@ -12,5 +12,13 @@ namespace tests.components
             m.assertEqual(event.parameters.action, "completed")
             m.assertEqual(event.parameters.total_steps, 1)
         end function
+
+        @describe("temporary guest landing")
+        @it("resets to Home after onboarding while the temporary bypass is enabled")
+        function completesOnboardingIntoGuestLanding()
+            event = m.top.callFunc("buildCompletionNavigationEvent")
+            m.assertEqual(event.type, "reset")
+            m.assertEqual(event.route, "home")
+        end function
     end class
 end namespace

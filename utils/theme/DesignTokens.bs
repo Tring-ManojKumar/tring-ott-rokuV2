@@ -70,6 +70,26 @@ function GetDesignTokenDefaults() as object
                 muted: { background: "background", text: "textSecondary", border: "surface", borderWidth: 1 }
             }
             background: { overlayColor: "background", overlayOpacity: 0.48 }
+            menu: {
+                background: "textPrimary"
+                backgroundOpacity: 0.14
+                maskOpacity: 0.145
+                text: "textPrimary"
+                selectedText: "accent"
+                inactiveOpacity: 0.7
+                collapsedPanelWidth: 84
+                panelWidth: 260
+                panelHeight: 520
+                panelRadius: 40
+                rowWidth: 212
+                rowHeight: 32
+                rowGap: 40
+                paddingTop: 28
+                paddingHorizontal: 24
+                iconSize: 24
+                iconLabelGap: 20
+                fontSize: 24
+            }
             spinner: { color: "accent", size: 40, segments: 12 }
         }
     }

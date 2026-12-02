@@ -9,4 +9,11 @@ namespace AppRoutes
     const SIGN_IN = "signIn"
     const SIGN_UP = "signUp"
     const QR_AUTH = "qrAuth"
+    const MOVIES = "movies"
+    const WEB_SERIES = "webSeries"
+    const LIVE_TV = "liveTv"
+    const SEARCH = "search"
+    const MY_ACCOUNT = "myAccount"
+    const SWITCH_PROFILE = "switchProfile"
+    const MENU_DESTINATION = "menuDestination"
 end namespace

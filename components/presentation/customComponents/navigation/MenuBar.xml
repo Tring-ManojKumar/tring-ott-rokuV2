@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<component name="MenuBar" extends="Group">
+    <interface>
+        <field id="expanded" type="boolean" value="false" onChange="updateMenu" />
+        <field id="selectedRoute" type="string" value="home" onChange="setActiveRoute" />
+        <field id="focusedIndex" type="integer" value="0" onChange="updateMenu" />
+        <function name="focusMenu" />
+        <function name="handleMenuKey" />
+        <function name="configureMenu" />
+        <function name="buildMenuItems" />
+        <function name="buildMenuNavigationEvent" />
+        <function name="getDefaultMenuIcon" />
+        <function name="cleanup" />
+    </interface>
+    <children>
+        <Rectangle id="scrim" width="1920" height="1080" color="0x000000FF" opacity="0" />
+
+        <MaskGroup id="panelMask" maskUri="pkg:/assets/images/menu_mask_Col.png">
+            <Rectangle id="panelSurface" width="260" height="520" />
+        </MaskGroup>
+        <Group id="menuRows" width="260" height="520" />
+    </children>
+    <script type="text/brightscript" uri="MenuBar.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Effects.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/GeneratedTheme.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/DesignTokens.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Theme.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Typography.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Colors.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/logging/Logger.bs" />
+</component>

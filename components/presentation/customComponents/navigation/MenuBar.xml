@@ -5,6 +5,7 @@
         <field id="selectedRoute" type="string" value="home" onChange="setActiveRoute" />
         <field id="focusedIndex" type="integer" value="0" onChange="updateMenu" />
         <function name="focusMenu" />
+        <function name="refreshFocusState" />
         <function name="handleMenuKey" />
         <function name="configureMenu" />
         <function name="buildMenuItems" />

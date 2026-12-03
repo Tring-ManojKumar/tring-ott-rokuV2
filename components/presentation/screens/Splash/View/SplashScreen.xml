@@ -16,7 +16,7 @@
             loadDisplayMode="scaleToFit" 
             visible="false" />
         <Video id="brandVideo" width="1920" height="1080" visible="false" enableUI="false" />
-        <Label id="loading" translation="[0, 750]" width="1920" height="60" horizAlign="center" text="Loading…" color="0xFFFFFFFF" font="font:MediumSystemFont" />
+        <!-- <Label id="loading" translation="[0, 750]" width="1920" height="60" horizAlign="center" text="Loading…" color="0xFFFFFFFF" font="font:MediumSystemFont" /> -->
         <Label id="error" translation="[160, 830]" width="1600" height="120" horizAlign="center" vertAlign="center" wrap="true" color="0xFFFFFFFF" font="font:SmallSystemFont" visible="false" />
     </children>
 </component>

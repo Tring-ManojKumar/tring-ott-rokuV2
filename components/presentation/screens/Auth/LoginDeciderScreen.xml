@@ -17,7 +17,7 @@
         <function name="setInitialFocus" />
     </interface>
     <children>
-        <AppBackground id="authBackground" width="1920" height="1080" imageUri="pkg:/assets/images/auth-bg.png" overlayColor="0x000000FF" overlayOpacity="0.5" />
+        <AppBackground id="authBackground" width="1920" height="1080" imageUri="pkg:/assets/images/auth-bg.webp" overlayColor="0x000000FF" overlayOpacity="0.5" />
         <Poster uri="pkg:/assets/images/app_icon.png" translation="[1500, 70]" width="280" height="90" loadWidth="280" loadHeight="90" loadDisplayMode="scaleToFit" />
         <AppLabel id="heading" translation="[140, 180]" width="1640" height="72" variant="heading" />
         <AppLabel id="description" translation="[140, 260]" width="1640" height="56" variant="body" />

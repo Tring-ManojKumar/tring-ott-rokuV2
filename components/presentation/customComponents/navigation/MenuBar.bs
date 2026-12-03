@@ -40,7 +40,9 @@ sub onPanelWidthAnimationStateChanged(event as object)
     if m.top.expanded then panelWidth = GetTheme().components.menu.panelWidth
     if m.surface.width < panelWidth - 1 or m.surface.width > panelWidth + 1 then return
     if not m.top.expanded then updatePanelMask()
-    m.panelMask.maskSize = [panelWidth, GetTheme().components.menu.panelHeight]
+    panelHeight = m.currentPanelHeight
+    if panelHeight = invalid then panelHeight = GetTheme().components.menu.panelHeight
+    m.panelMask.maskSize = [panelWidth, panelHeight]
 end sub
 
 function buildMenuItems(appConfig as dynamic) as object
@@ -192,10 +194,26 @@ function getDefaultMenuIcon(label as string) as string
     if normalized = "profile" or normalized = "my account" or normalized = "account"
         return "pkg:/assets/images/myAccount_icon.png"
     end if
-    if Instr(1, normalized, "movie") > 0 then return "pkg:/assets/images/movie_icon.png"
+    if Instr(1, normalized, "movie") > 0 or Instr(1, normalized, "film") > 0 then return "pkg:/assets/images/movie_icon.png"
     if Instr(1, normalized, "podcast") > 0 or Instr(1, normalized, "series") > 0
         return "pkg:/assets/images/webSeries_icon.png"
     end if
+    if Instr(1, normalized, "live") > 0 then return "pkg:/assets/images/live_icon.png"
+    return ""
+end function
+
+function getFocusedMenuIcon(label as string) as string
+    normalized = LCase(label.Trim())
+    if normalized = "home" then return "pkg:/assets/images/home_focus_icon.png"
+    if normalized = "search" then return "pkg:/assets/images/search_focus_icon.png"
+    if Instr(1, normalized, "movie") > 0 or Instr(1, normalized, "film") > 0
+        return "pkg:/assets/images/movie_focus_icon.png"
+    end if
+    if Instr(1, normalized, "podcast") > 0 or Instr(1, normalized, "series") > 0
+        return "pkg:/assets/images/webSeries_focus_icon.png"
+    end if
+    if Instr(1, normalized, "live") > 0 then return "pkg:/assets/images/live_focus_icon.png"
+    if Instr(1, normalized, "settings") > 0 then return "pkg:/assets/images/settings_focus_icon.png"
     return ""
 end function
 
@@ -236,6 +254,7 @@ sub rebuildRows()
             if apiIconUri <> "" then iconUri = apiIconUri
         end if
         if iconUri = "" then iconUri = getDefaultMenuIcon(getMenuLabel(m.items[index]))
+        focusIconUri = getFocusedMenuIcon(getMenuLabel(m.items[index]))
         icon = CreateObject("roSGNode", "Poster")
         icon.width = 24
         icon.height = 24
@@ -268,7 +287,10 @@ sub rebuildRows()
         m.rowsHost.appendChild(row)
         m.rows.Push({
             row: row
+            route: m.items[index].route
             icon: icon
+            iconUri: iconUri
+            focusIconUri: focusIconUri
             fallbackIcon: fallbackIcon
             label: label
             labelColorAnimation: invalid
@@ -282,6 +304,12 @@ function focusMenu() as boolean
     m.top.focusable = true
     m.top.expanded = true
     m.top.setFocus(true)
+    updateMenu()
+    return m.top.hasFocus()
+end function
+
+function refreshFocusState() as boolean
+    updateMenu()
     return m.top.hasFocus()
 end function
 
@@ -306,11 +334,40 @@ sub updateMenu(event = invalid as dynamic)
     if menuTheme = invalid then return
     panelWidth = menuTheme.collapsedPanelWidth
     if m.top.expanded then panelWidth = menuTheme.panelWidth
+    rowCount = m.rows.Count()
+    rowHeight = menuTheme.rowHeight
+    rowGap = menuTheme.rowGap
+    contentHeight = 0
     panelHeight = menuTheme.panelHeight
+    screenHeight = 1080
+    scene = m.top.getScene()
+    if scene <> invalid
+        sceneHeight = scene.height
+        if sceneHeight <> invalid
+            if sceneHeight > 0 then screenHeight = sceneHeight
+        end if
+    end if
+    if rowCount > 0
+        contentHeight = (rowCount * rowHeight) + ((rowCount - 1) * rowGap)
+        panelHeight = contentHeight + (menuTheme.paddingTop * 2)
+        maxPanelHeight = screenHeight - (menuTheme.paddingTop * 2)
+        if panelHeight > maxPanelHeight
+            panelHeight = maxPanelHeight
+            availableHeight = panelHeight - (menuTheme.paddingTop * 2)
+            if rowCount > 1 and contentHeight > availableHeight
+                rowGap = (availableHeight - (rowCount * rowHeight)) / (rowCount - 1)
+                if rowGap < 4 then rowGap = 4
+                contentHeight = (rowCount * rowHeight) + ((rowCount - 1) * rowGap)
+            end if
+        end if
+    end if
+    m.currentPanelHeight = panelHeight
+    m.top.translation = [m.top.translation[0], (screenHeight - panelHeight) / 2]
     panelTransition = m.layoutExpanded <> invalid and m.layoutExpanded <> m.top.expanded
     if m.layoutExpanded = invalid
         m.top.width = panelWidth
         m.surface.width = panelWidth
+        m.top.height = panelHeight
         m.panelMask.maskSize = [panelWidth, panelHeight]
     else if panelTransition
         animate = RokuCore.ShouldAnimateNodeEffects(m.global)
@@ -323,17 +380,20 @@ sub updateMenu(event = invalid as dynamic)
             updatePanelMask()
             m.panelMask.maskSize = [panelWidth, panelHeight]
         end if
+    else
+        m.top.width = panelWidth
+        m.surface.width = panelWidth
+        m.panelMask.maskSize = [panelWidth, panelHeight]
     end if
     m.layoutExpanded = m.top.expanded
+    m.top.height = panelHeight
     m.surface.height = panelHeight
+    m.rowsHost.height = panelHeight
     m.surface.color = ThemeColor(colors[menuTheme.background])
     surfaceOpacity = menuTheme.backgroundOpacity / menuTheme.maskOpacity
     if surfaceOpacity > 1 then surfaceOpacity = 1
     m.surface.opacity = surfaceOpacity
-    rowCount = m.rows.Count()
     if rowCount = 0 then return
-    rowHeight = menuTheme.rowHeight
-    rowGap = menuTheme.rowGap
     availableHeight = panelHeight - (menuTheme.paddingTop * 2)
     if rowCount > 1 and (rowCount * rowHeight) + ((rowCount - 1) * rowGap) > availableHeight
         rowGap = (availableHeight - (rowCount * rowHeight)) / (rowCount - 1)
@@ -365,8 +425,9 @@ sub updateMenu(event = invalid as dynamic)
         rowData.label.height = rowHeight
         rowData.label.visible = m.top.expanded
         rowData.label.font = CreateThemeFont(theme.typography.fonts.medium, menuTheme.fontSize)
-        isSelected = index = m.top.focusedIndex
-        if isSelected
+        isFocused = m.top.hasFocus() and index = m.top.focusedIndex
+        isActiveRoute = rowData.route = m.top.selectedRoute
+        if isFocused
             selectedColor = ThemeColor(colors[menuTheme.selectedText])
             if animateLabel
                 rowData.labelColorAnimation = RokuCore.ApplyNodeEffect(m.top, rowData.labelColorAnimation, rowData.label, "color", rowData.label.color, selectedColor, 0.2, true)
@@ -384,10 +445,29 @@ sub updateMenu(event = invalid as dynamic)
                 rowData.label.opacity = menuTheme.inactiveOpacity
             end if
         end if
+
+        iconUri = rowData.iconUri
+        if (isFocused or isActiveRoute) and rowData.focusIconUri <> ""
+            iconUri = rowData.focusIconUri
+        end if
+        rowData.icon.uri = iconUri
+        rowData.icon.visible = iconUri <> ""
+        rowData.fallbackIcon.visible = iconUri = ""
         rowData.icon.blendColor = ThemeColor(colors[menuTheme.text])
         rowData.icon.opacity = menuTheme.inactiveOpacity
         rowData.fallbackIcon.color = ThemeColor(colors[menuTheme.text])
         rowData.fallbackIcon.opacity = menuTheme.inactiveOpacity
+        if isActiveRoute
+            rowData.icon.blendColor = &hFFFFFFFF
+            rowData.icon.opacity = 1
+            rowData.fallbackIcon.color = &hFFFFFFFF
+            rowData.fallbackIcon.opacity = 1
+        else if isFocused
+            rowData.icon.blendColor = ThemeColor(colors[menuTheme.selectedText])
+            rowData.icon.opacity = 1
+            rowData.fallbackIcon.color = ThemeColor(colors[menuTheme.selectedText])
+            rowData.fallbackIcon.opacity = 1
+        end if
         if m.top.expanded
             rowData.label.translation = [menuTheme.iconSize + menuTheme.iconLabelGap, 0]
             rowData.label.width = rowWidth - menuTheme.iconSize - menuTheme.iconLabelGap

@@ -16,6 +16,7 @@ sub init()
     m.title = m.top.findNode("screenTitle")
     m.subtitle = m.top.findNode("screenSubtitle")
     m.getStartedButton = m.top.findNode("getStartedButton")
+    m.mediaErrorPanel = m.top.findNode("mediaErrorPanel")
     m.featureTitles = [
         m.top.findNode("featureTitle1")
         m.top.findNode("featureTitle2")
@@ -57,6 +58,9 @@ sub init()
     m.completionTelemetrySent = false
     m.getStartedButton.observeField("activated", "onGetStartedActivated")
     m.video.observeField("state", "onVideoStateChanged")
+    m.image.observeField("loadStatus", "onImageLoadStatusChanged")
+    m.mediaErrorPanel.observeField("retryRequested", "onMediaRetryRequested")
+    m.mediaErrorPanel.observeField("secondaryRequested", "onMediaContinueRequested")
     if m.top.navigationParams <> invalid then applyNavigationParams(m.top.navigationParams)
 end sub
 
@@ -146,6 +150,9 @@ sub renderMedia()
     m.video.control = "stop"
     m.video.visible = false
     m.image.visible = false
+    m.image.uri = ""
+    m.usingFallback = false
+    m.mediaErrorPanel.visible = false
     uri = stringValue(m.media.uri)
     if uri = "" then return
 
@@ -176,13 +183,15 @@ sub onVideoStateChanged(event as object)
     state = event.getData()
     if state = "error"
         fallbackImage = stringValue(m.media.fallbackImage)
-        if fallbackImage <> ""
+        if fallbackImage <> "" and fallbackImage <> stringValue(m.media.uri)
             m.video.control = "stop"
             m.video.visible = false
+            m.usingFallback = true
             m.image.uri = fallbackImage
             m.image.visible = true
         else
             m.video.visible = false
+            showMediaError()
         end if
     else if state = "finished" and not m.completionStarted
         m.video.seek = 0
@@ -190,7 +199,44 @@ sub onVideoStateChanged(event as object)
     end if
 end sub
 
+sub onImageLoadStatusChanged(event as object)
+    if LCase(stringValue(event.getData())) <> "failed" then return
+    if not m.usingFallback
+        fallbackImage = stringValue(m.media.fallbackImage)
+        if fallbackImage <> "" and fallbackImage <> stringValue(m.media.uri)
+            m.usingFallback = true
+            m.image.uri = fallbackImage
+            m.image.visible = true
+            return
+        end if
+    end if
+    showMediaError()
+end sub
+
+sub showMediaError()
+    m.mediaErrorPanel.title = "Unable to Load Onboarding"
+    m.mediaErrorPanel.message = "We couldn't load the onboarding media. Check your connection, retry, or continue."
+    m.mediaErrorPanel.retryText = "Retry"
+    m.mediaErrorPanel.retryVisible = true
+    m.mediaErrorPanel.secondaryText = "Continue"
+    m.mediaErrorPanel.secondaryVisible = true
+    m.mediaErrorPanel.visible = true
+    m.mediaErrorPanel.callFunc("focusInitialAction")
+end sub
+
+sub onMediaRetryRequested(event as object)
+    renderMedia()
+end sub
+
+sub onMediaContinueRequested(event as object)
+    completeOnboarding()
+end sub
+
 sub onGetStartedActivated(event as object)
+    completeOnboarding()
+end sub
+
+sub completeOnboarding()
     if m.completionStarted then return
     AppLogInfo("OnboardingScreen", "Get Started activated")
     m.completionStarted = true
@@ -270,6 +316,9 @@ function buildCompletionNavigationEvent() as object
 end function
 
 function setInitialFocus() as boolean
+    if m.mediaErrorPanel <> invalid and m.mediaErrorPanel.visible
+        return m.mediaErrorPanel.callFunc("focusInitialAction")
+    end if
     m.getStartedButton.setFocus(true)
     return m.getStartedButton.hasFocus()
 end function
@@ -277,6 +326,9 @@ end function
 sub onCleanupRequested(event as object)
     if not event.getData() then return
     m.getStartedButton.unobserveField("activated")
+    m.image.unobserveField("loadStatus")
+    m.mediaErrorPanel.unobserveField("retryRequested")
+    m.mediaErrorPanel.unobserveField("secondaryRequested")
     if m.globalNode <> invalid then m.globalNode.unobserveField("localeCode")
     m.video.unobserveField("state")
     m.video.control = "stop"

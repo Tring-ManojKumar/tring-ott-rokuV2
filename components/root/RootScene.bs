@@ -78,6 +78,7 @@ sub onConfigurationStateChanged(event as object)
 end sub
 
 sub showConfigurationFailure(message as string)
+    m.splashScreen.visible = true
     m.splashScreen.errorText = message
     m.splashScreen.statusText = "Startup paused"
 end sub
@@ -363,8 +364,8 @@ sub notifyScreenReady(screen as dynamic)
     if not m.initialScreenReady and (screen.isSameNode(m.homeScreen) or isSplashDismissalRoute())
         m.initialScreenReady = true
         AppLogInfo("RootScene", "Initial user-facing route is ready; allowing splash to dismiss")
-        maybeHideSplash()
     end if
+    maybeHideSplash()
     m.framework.onActiveScreenReady(screen)
 end sub
 

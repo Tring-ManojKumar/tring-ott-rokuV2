@@ -31,7 +31,7 @@
             id="menuTranslucencyPreview"
             width="1920"
             height="1080"
-            uri="pkg:/assets/images/onboarding-page-1.png"
+            uri="pkg:/assets/images/onboarding-page-1.webp"
             loadDisplayMode="scaleToFill"
             opacity="0.2"
         />
@@ -51,10 +51,10 @@
             focusable="true"
         />
         <ImageGallery id="imageGallery" visible="false" />
-        <RequestStateController id="requestController" translation="[540, 280]" />
         <MenuBar id="menuBar" translation="[40, 280]" />
 
         <RowListViewModel id="viewModel" />
+        <RequestStateController id="requestController" translation="[0, 0]" />
 
     </children>
 

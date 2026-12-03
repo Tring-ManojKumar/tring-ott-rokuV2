@@ -93,7 +93,7 @@ namespace tests.domain
             })
             m.assertTrue(decision.shouldShow)
             m.assertEqual(decision.slides.Count(), 3)
-            m.assertEqual(decision.slides[0].image_uri, "pkg:/assets/images/onboarding-page-1.png")
+            m.assertEqual(decision.slides[0].image_uri, "pkg:/assets/images/onboarding-page-1.webp")
             m.assertEqual(decision.slides[0].page_title, "Instant access without waiting")
             m.assertEqual(decision.slides[1].page_title, "Live TV channel streaming")
             m.assertEqual(decision.slides[2].page_title, "Ultra HD video quality")

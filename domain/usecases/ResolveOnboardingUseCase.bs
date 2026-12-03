@@ -171,19 +171,19 @@ namespace Domain
             return [
                 {
                     localizationKey: "PAGE_1"
-                    image_uri: "pkg:/assets/images/onboarding-page-1.png"
+                    image_uri: "pkg:/assets/images/onboarding-page-1.webp"
                     page_title: "Instant access without waiting"
                     page_description: "Start watching immediately with no delays."
                 },
                 {
                     localizationKey: "PAGE_2"
-                    image_uri: "pkg:/assets/images/onboarding-page-2.png"
+                    image_uri: "pkg:/assets/images/onboarding-page-2.webp"
                     page_title: "Live TV channel streaming"
                     page_description: "Watch real-time broadcasts on demand anytime."
                 },
                 {
                     localizationKey: "PAGE_3"
-                    image_uri: "pkg:/assets/images/onboarding-page-3.png"
+                    image_uri: "pkg:/assets/images/onboarding-page-3.webp"
                     page_title: "Ultra HD video quality"
                     page_description: "Experience stunning high resolution visual content."
                 }

@@ -34,6 +34,9 @@ sub onContentChanged(event as object)
 end sub
 
 function setInitialFocus() as boolean
+    if m.requestController <> invalid and m.requestController.fallbackVisible
+        return m.requestController.callFunc("focusInitialAction")
+    end if
     if m.menuBar = invalid then return false
     return m.menuBar.callFunc("focusMenu")
 end function
@@ -73,6 +76,7 @@ end function
 sub onFallbackVisibilityChanged(event as object)
     if event.getData()
         m.top.isReady = true
+        m.requestController.callFunc("focusInitialAction")
     end if
 end sub
 
@@ -109,6 +113,7 @@ sub onFocusedChildChanged(event as object)
     if focusedNode <> invalid and focusedNode.isSameNode(m.menuBar)
         m.menuBar.expanded = true
     end if
+    m.menuBar.callFunc("refreshFocusState")
 end sub
 
 sub onRetryRequested(event as object)

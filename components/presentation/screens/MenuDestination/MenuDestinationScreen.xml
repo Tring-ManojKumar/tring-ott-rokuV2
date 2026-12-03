@@ -36,6 +36,7 @@
         />
         <MenuBar id="menuBar" translation="[40, 280]" />
         <PlaylistFetchTask id="playlistTask" />
+        <RequestStateController id="requestController" translation="[0, 0]" secondaryVisible="true" secondaryText="Back" />
     </children>
     <script type="text/brightscript" uri="MenuDestinationScreen.bs" />
 </component>

@@ -22,7 +22,7 @@
     <Rectangle width="1920" height="1080" color="0x0C111BFF" />
     <Poster id="mediaImage" translation="[0, 0]" width="1920" height="1080" loadDisplayMode="scaleToFill" />
     <Video id="featureVideo" translation="[0, 0]" width="1920" height="1080" visible="false" enableUI="false" />
-    <Poster id="gradientOverlay" translation="[0, 0]" width="1920" height="1080" uri="pkg:/assets/images/hero-gradient-option2.png" />
+    <Poster id="gradientOverlay" translation="[0, 0]" width="1920" height="1080" uri="pkg:/assets/images/hero-gradient-option2.webp" />
     <LayoutGroup id="contentColumn" translation="[100, 100]" layoutDirection="vert" horizAlignment="left" vertAlignment="top" itemSpacings="[64]">
 
         <LayoutGroup id="headerGroup" layoutDirection="vert" horizAlignment="left" vertAlignment="top" itemSpacings="[40]">
@@ -64,6 +64,7 @@
     <AppButton id="getStartedButton" translation="[100, 908]" width="320" height="72" variant="primary"
     cornerRadius="36" borderWidth="0" focusedBorderWidth="0" fontSize="24"
     iconUri="pkg:/assets/images/right_chevron.png" iconWidth="24" iconHeight="24" iconGap="8" iconPosition="right" />
+    <ErrorStatePanel id="mediaErrorPanel" visible="false" />
 </children>
     <script type="text/brightscript" uri="OnboardingScreen.bs" />
 </component>

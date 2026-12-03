@@ -117,6 +117,36 @@ namespace tests.components
             m.assertEqual(items[4].route, "switchProfile")
         end function
 
+        @describe("menu sizing")
+        @it("adjusts panel height to the number of menu rows")
+        function adjustsPanelHeightForRowCount()
+            appConfig = {
+                content: []
+                menu: [
+                    { label: "One", type: "media", contentId: "one" }
+                    { label: "Two", type: "media", contentId: "two" }
+                    { label: "Three", type: "media", contentId: "three" }
+                ]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            m.assertEqual(m.rows.Count(), 4)
+            m.assertEqual(m.top.height, 304)
+
+            appConfig.menu = [
+                { label: "One", type: "media", contentId: "one" }
+                { label: "Two", type: "media", contentId: "two" }
+                { label: "Three", type: "media", contentId: "three" }
+                { label: "Four", type: "media", contentId: "four" }
+                { label: "Five", type: "media", contentId: "five" }
+                { label: "Six", type: "media", contentId: "six" }
+                { label: "Seven", type: "media", contentId: "seven" }
+            ]
+            m.top.callFunc("configureMenu", appConfig)
+            m.assertEqual(m.rows.Count(), 8)
+            m.assertEqual(m.top.height, 592)
+        end function
+
         @it("routes API menu entries through the destination screen")
         function routesApiMenuItems()
             appConfig = {
@@ -190,8 +220,8 @@ namespace tests.components
             m.assertEqual(event.params.title, "Switch accounts")
         end function
 
-        @it("highlights focused text without a row background or selected icon")
-        function highlightsTextOnly()
+        @it("tints the focus icon with the primary color when focused")
+        function highlightsFocusedIconWithPrimaryColor()
             appConfig = {
                 content: []
                 menu: [{ label: "Films", type: "media", contentId: "films-id" }]
@@ -199,14 +229,62 @@ namespace tests.components
             }
             m.top.callFunc("configureMenu", appConfig)
             m.top.focusedIndex = 0
+            m.top.callFunc("focusMenu")
             menuTheme = GetTheme().components.menu
-            textColor = ThemeColor(GetTheme().colors[menuTheme.selectedText])
-            iconColor = ThemeColor(GetTheme().colors[menuTheme.text])
+            colors = GetTheme().colors
+            textColor = ThemeColor(colors[menuTheme.selectedText])
 
             m.assertEqual(m.rows[0].row.getChildCount(), 3)
             m.assertEqual(m.rows[0].label.color, textColor)
-            m.assertEqual(m.rows[0].icon.blendColor, iconColor)
-            m.assertEqual(m.rows[0].icon.opacity, menuTheme.inactiveOpacity)
+            m.assertEqual(m.rows[0].icon.uri, "pkg:/assets/images/movie_focus_icon.png")
+            m.assertEqual(m.rows[0].icon.width, 24)
+            m.assertEqual(m.rows[0].icon.height, 24)
+            m.assertEqual(m.rows[0].icon.translation[0], 0)
+            m.assertEqual(m.rows[0].icon.translation[1], 4)
+            m.assertEqual(m.rows[0].icon.blendColor, ThemeColor(colors[menuTheme.selectedText]))
+            m.assertEqual(m.rows[0].icon.opacity, 1)
+        end function
+
+        @it("keeps the selected route untinted while focusing other menu items")
+        function tintsActiveRouteFocusIcon()
+            appConfig = {
+                content: []
+                menu: [
+                    { label: "Films", type: "media", contentId: "films-id" }
+                    { label: "Series", type: "media", contentId: "series-id" }
+                    { label: "Podcast", type: "media", contentId: "podcast-id" }
+                ]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            m.top.setFocus(false)
+            m.top.selectedRoute = "api-menu-0"
+            m.top.focusedIndex = 1
+            menuTheme = GetTheme().components.menu
+            colors = GetTheme().colors
+            normalColor = ThemeColor(colors[menuTheme.text])
+
+            m.assertEqual(m.rows[0].icon.uri, "pkg:/assets/images/movie_focus_icon.png")
+            m.assertEqual(m.rows[0].icon.width, 24)
+            m.assertEqual(m.rows[0].icon.height, 24)
+            m.assertEqual(m.rows[0].icon.translation[1], 4)
+            m.assertEqual(m.rows[0].icon.blendColor, &hFFFFFFFF)
+            m.assertEqual(m.rows[1].icon.uri, "pkg:/assets/images/webSeries_icon.png")
+            m.assertEqual(m.rows[1].icon.blendColor, normalColor)
+
+            m.top.callFunc("focusMenu")
+            m.assertEqual(m.rows[0].icon.blendColor, &hFFFFFFFF)
+            m.assertEqual(m.rows[1].icon.uri, "pkg:/assets/images/webSeries_focus_icon.png")
+            m.assertEqual(m.rows[1].icon.blendColor, ThemeColor(colors[menuTheme.selectedText]))
+            m.assertEqual(m.rows[2].icon.uri, "pkg:/assets/images/webSeries_icon.png")
+            m.assertEqual(m.rows[2].icon.width, 24)
+            m.assertEqual(m.rows[2].icon.blendColor, normalColor)
+
+            m.top.focusedIndex = 0
+            m.assertEqual(m.rows[0].icon.blendColor, &hFFFFFFFF)
+
+            m.top.callFunc("focusMenu")
+            m.assertEqual(m.rows[0].icon.blendColor, &hFFFFFFFF)
         end function
 
         @it("navigates media menu entries using their content IDs")

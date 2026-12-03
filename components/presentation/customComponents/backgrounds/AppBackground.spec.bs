@@ -7,13 +7,13 @@ namespace tests.components
         function updatesLayersTogether()
             m.top.width = 800
             m.top.height = 450
-            m.top.imageUri = "pkg:/assets/images/auth-bg.png"
+            m.top.imageUri = "pkg:/assets/images/auth-bg.webp"
             m.top.overlayOpacity = 0.5
             image = m.top.findNode("backgroundImage")
             overlay = m.top.findNode("overlay")
             m.assertEqual(image.width, 800)
             m.assertEqual(image.height, 450)
-            m.assertEqual(image.uri, "pkg:/assets/images/auth-bg.png")
+            m.assertEqual(image.uri, "pkg:/assets/images/auth-bg.webp")
             m.assertEqual(overlay.width, 800)
             m.assertEqual(overlay.opacity, 0.5)
         end function

@@ -3,7 +3,7 @@ import type { Config } from "../../schema";
 export const tringplayConfig: Config = {
     brand: "tringplay",
     splash: { type: "video", uri: "pkg:/assets/tringplay/images/splash.mp4",
-        fallbackImage: "pkg:/assets/tringplay/images/splash_fhd.png"
+        fallbackImage: "pkg:/assets/tringplay/images/splash_fhd.webp"
      },
     languages: [
         { code: "en", name: "English" },
@@ -58,6 +58,6 @@ export const tringplayConfig: Config = {
     assets: {
         fonts: { regular: "fonts/Urbanist-Regular.ttf", medium: "fonts/Urbanist-Medium.ttf", bold: "fonts/Urbanist-Bold.ttf", semibold: "fonts/Urbanist-SemiBold.ttf" },
         icons: { call: "icons/callIcon.png" },
-        images: { logo: "images/app_icon.png", onboardingLogo: "images/onboarding_logo.png", home: "images/home.png", splash: "images/splash.mp4", splashFallback: "images/splash_fhd.png", onboardIcon1: "images/Onboard_Icon1.png", onboardIcon2: "images/Onboard_Icon2.png", onboardIcon3: "images/Onboard_Icon3.png" }
+        images: { logo: "images/app_icon.png", onboardingLogo: "images/onboarding_logo.png", home: "images/home.png", splash: "images/splash.mp4", splashFallback: "images/splash_fhd.webp", onboardIcon1: "images/Onboard_Icon1.png", onboardIcon2: "images/Onboard_Icon2.png", onboardIcon3: "images/Onboard_Icon3.png" }
     }
 };

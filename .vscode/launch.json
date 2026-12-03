@@ -75,6 +75,7 @@
             "preLaunchTask": "build:tringplay:stage",
             "envFile": "${workspaceFolder}/.env.stage",
             "host": "10.1.0.191",
+            // "host": "10.138.30.126",
             "password": "abcd"
         },
         {

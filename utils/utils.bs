@@ -1696,9 +1696,9 @@ function getDrmPoliceId() as string
 end function
 
 function getBannerType() as string
-    value = "pkg:/images/hero-gradient-option1.png"
+    value = "pkg:/images/hero-gradient-option1.webp"
     if m.global.uiSettings <> invalid and m.global.uiSettings.hero_banner <> invalid and isValidString(m.global.uiSettings.hero_banner)
-        value = "pkg:/images/hero-gradient-" + m.global.uiSettings.hero_banner + ".png"
+        value = "pkg:/images/hero-gradient-" + m.global.uiSettings.hero_banner + ".webp"
     end if
     ' High-contrast overlay when the Color Contrast accessibility setting is on.
     if m.global <> invalid and m.global.colorContrastEnabled = true

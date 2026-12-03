@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <component name="MenuBar" extends="Group">
     <interface>
-        <field id="expanded" type="boolean" value="false" onChange="updateMenu" />
+        <field id="expanded" type="boolean" value="true" onChange="updateMenu" />
         <field id="selectedRoute" type="string" value="home" onChange="setActiveRoute" />
         <field id="focusedIndex" type="integer" value="0" onChange="updateMenu" />
         <function name="focusMenu" />

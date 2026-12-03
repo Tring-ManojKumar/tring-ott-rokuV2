@@ -106,14 +106,9 @@ end sub
 sub onFocusedChildChanged(event as object)
     if m.menuBar = invalid then return
     focusedNode = event.getData()
-<<<<<<< Updated upstream
-    expanded = focusedNode <> invalid and focusedNode.isSameNode(m.menuBar)
-    m.menuBar.expanded = expanded
-=======
     if focusedNode <> invalid and focusedNode.isSameNode(m.menuBar)
         m.menuBar.expanded = true
     end if
->>>>>>> Stashed changes
 end sub
 
 sub onRetryRequested(event as object)

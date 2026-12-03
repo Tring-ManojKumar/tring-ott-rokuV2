@@ -17,7 +17,7 @@
         <function name="setInitialFocus" />
     </interface>
     <children>
-        <Poster translation="[48, 62]" width="180" height="64" uri="pkg:/assets/images/onboarding_logo.png" loadDisplayMode="scaleToFit" />
+        <Poster translation="[48, 62]" width="180" height="64" uri="pkg:/assets/images/app_icon.png" loadDisplayMode="scaleToFit" />
         <AppLabel id="pageTitle" translation="[350, 300]" width="1200" height="80" text="Browse" variant="heading" />
         <AppLabel id="pageDescription" translation="[350, 390]" width="1100" height="100" text="This section is ready for TringPlay content." variant="body" />
         <RowList
@@ -34,11 +34,7 @@
             focusable="true"
             visible="false"
         />
-<<<<<<< Updated upstream
         <MenuBar id="menuBar" translation="[40, 280]" />
-=======
-        <MenuBar id="menuBar" translation="[40, 280]" expanded="true" />
->>>>>>> Stashed changes
         <PlaylistFetchTask id="playlistTask" />
     </children>
     <script type="text/brightscript" uri="MenuDestinationScreen.bs" />

@@ -35,7 +35,7 @@
             loadDisplayMode="scaleToFill"
             opacity="0.2"
         />
-        <Poster id="appLogo" translation="[48, 62]" width="180" height="64" uri="pkg:/assets/images/onboarding_logo.png" loadDisplayMode="scaleToFit" />
+        <Poster id="appLogo" translation="[48, 62]" width="180" height="64" uri="pkg:/assets/images/app_icon.png" loadDisplayMode="scaleToFit" />
         <AppLabel id="heading" translation="[90, 0]" width="1000" height="52" text="Browse" variant="heading" />
         <RowList
             id="homeRows"

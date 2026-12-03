@@ -5,6 +5,7 @@ namespace tests.components
         @describe("expanded state")
         @it("opens and closes with the right and left keys")
         function expandsAndCollapses()
+            m.assertTrue(m.top.expanded)
             m.top.expanded = false
             m.assertTrue(m.top.callFunc("handleMenuKey", "right", true))
             m.assertTrue(m.top.expanded)

@@ -23,5 +23,8 @@
         <Label id="backHint" translation="[100, 950]" width="800" height="50" text="Press Back to return" color="0xB3B3B3FF" font="font:SmallSystemFont" />
         <SettingsViewModel id="viewModel" />
         <LogoutTask id="logoutTask" />
+        <AccountDialog id="accountDialog" />
+        <BaseAlert id="baseAlertPreview" />
+        <BasePopUp id="basePopUpPreview" />
     </children>
 </component>

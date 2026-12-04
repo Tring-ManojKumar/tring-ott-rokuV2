@@ -1,0 +1,417 @@
+sub init()
+    m.backdrop = m.top.findNode("backdrop")
+    m.panelSurface = m.top.findNode("panelSurface")
+    m.avatarSurface = m.top.findNode("avatarSurface")
+    m.avatar = m.top.findNode("avatar")
+    m.avatarInitial = m.top.findNode("avatarInitial")
+    m.profileName = m.top.findNode("profileName")
+    m.successBadge = m.top.findNode("successBadge")
+    m.successCheck = m.top.findNode("successCheck")
+    m.title = m.top.findNode("title")
+    m.message = m.top.findNode("message")
+    m.firstButton = m.top.findNode("firstButton")
+    m.secondButton = m.top.findNode("secondButton")
+    m.previewHint = m.top.findNode("previewHint")
+    m.top.width = 1920
+    m.top.height = 1080
+    m.top.visible = false
+    m.top.focusable = false
+    m.top.observeField("visible", "render")
+    m.firstButton.observeField("activated", "onFirstButtonActivated")
+    m.secondButton.observeField("activated", "onSecondButtonActivated")
+    if m.global <> invalid then m.global.observeField("localeCode", "onLocaleChanged")
+    render()
+end sub
+
+sub onLocaleChanged(event as object)
+    render()
+end sub
+
+sub render(event = invalid as dynamic)
+    if m.title = invalid then return
+    mode = getMode(m.top.kind)
+    modeStrings = mode.strings
+    fullScreenSuccess = mode.fullScreenSuccess
+    profileLayout = mode.profileLayout
+    m.top.focusable = m.top.visible
+    m.backdrop.visible = m.top.visible
+    m.panelSurface.visible = m.top.visible and not fullScreenSuccess
+
+    m.title.text = getLocalized(modeStrings, "TITLE", mode.fallbackTitle)
+    m.message.text = getLocalized(modeStrings, "MESSAGE", mode.fallbackMessage)
+    m.firstButton.text = getLocalized(modeStrings, "FIRST_BUTTON", mode.fallbackFirstButton)
+    m.secondButton.text = getLocalized(modeStrings, "SECOND_BUTTON", mode.fallbackSecondButton)
+
+    theme = GetTheme()
+    m.title.color = ThemeColor(theme.colors.textPrimary)
+    m.title.font = CreateThemeFont(theme.typography.fonts.semibold, 32)
+    m.message.color = ThemeColor(theme.colors.textSecondary)
+    m.message.font = CreateThemeFont(theme.typography.fonts.regular, 20)
+    m.previewHint.font = CreateThemeFont(theme.typography.fonts.regular, 18)
+    m.previewHint.visible = m.top.visible and m.top.previewMode
+    m.previewHint.translation = [480, 930]
+    m.previewHint.width = 960
+    m.previewHint.height = 36
+    if m.top.previewMode then m.previewHint.text = getPreviewHint()
+    checkFont = CreateThemeFont(theme.typography.fonts.bold, 24)
+    m.successCheck.font = checkFont
+
+    if profileLayout
+        layoutProfileDialog(fullScreenSuccess, mode)
+    else
+        layoutConfirmationDialog(fullScreenSuccess, mode)
+    end if
+end sub
+
+sub layoutConfirmationDialog(fullScreenSuccess as boolean, mode as object)
+    m.avatar.visible = false
+    m.avatarSurface.visible = false
+    m.avatarInitial.visible = false
+    m.profileName.visible = false
+    m.successBadge.visible = false
+    m.successCheck.visible = false
+
+    if fullScreenSuccess
+        m.panelSurface.visible = false
+        m.title.translation = [350, 468]
+        m.title.width = 1220
+        m.title.height = 52
+        m.message.translation = [420, 522]
+        m.message.width = 1080
+        m.message.height = 72
+        m.firstButton.translation = [840, 620]
+        m.firstButton.width = 240
+        m.firstButton.visible = true
+        m.secondButton.visible = false
+        placeSuccessBadge([960, 400], 44)
+        return
+    end if
+
+    m.panelSurface.translation = [580, 398]
+    m.panelSurface.width = 760
+    m.panelSurface.height = 284
+    ApplyNodeEffect(m.panelSurface, 16, 0, &h00000000, invalid, invalid, "none", 0)
+    m.title.translation = [630, 440]
+    m.title.width = 660
+    m.title.height = 48
+    m.message.translation = [640, 490]
+    m.message.width = 640
+    m.message.height = 62
+    m.firstButton.translation = [728, 568]
+    m.firstButton.width = 220
+    m.secondButton.translation = [972, 568]
+    m.secondButton.width = 220
+    m.firstButton.visible = true
+    m.secondButton.visible = true
+end sub
+
+sub layoutProfileDialog(fullScreenSuccess as boolean, mode as object)
+    m.panelSurface.translation = [580, 194]
+    m.panelSurface.width = 760
+    m.panelSurface.height = 692
+    m.panelSurface.visible = m.top.visible and not fullScreenSuccess
+    ApplyNodeEffect(m.panelSurface, 32, 0, &h00000000, invalid, invalid, "none", 0)
+
+    m.avatar.width = 136
+    m.avatar.height = 136
+    m.avatar.translation = [892, 252]
+    m.avatar.visible = m.top.visible and m.top.avatarUri <> ""
+    m.avatarSurface.translation = [892, 252]
+    m.avatarSurface.width = 136
+    m.avatarSurface.height = 136
+    m.avatarSurface.visible = m.top.visible and not m.avatar.visible
+    ApplyNodeEffect(m.avatarSurface, 68, 0, &h00000000, invalid, invalid, "none", 0)
+    if m.avatar.visible
+        m.avatar.uri = m.top.avatarUri
+        ApplyNodeEffect(m.avatar, 68, 0, &h00000000, invalid, invalid, "none", 0)
+    end if
+    m.avatarInitial.translation = [892, 252]
+    m.avatarInitial.width = 136
+    m.avatarInitial.height = 136
+    m.avatarInitial.font = CreateThemeFont(GetTheme().typography.fonts.semibold, 48)
+    m.avatarInitial.text = getEntityInitial()
+    m.avatarInitial.visible = m.avatarSurface.visible and m.top.entityName <> ""
+    m.profileName.translation = [680, 390]
+    m.profileName.width = 560
+    m.profileName.height = 36
+    m.profileName.font = CreateThemeFont(GetTheme().typography.fonts.medium, 24)
+    m.profileName.text = m.top.entityName
+    m.profileName.visible = m.top.visible and m.top.kind = "deleteProfileConfirmation"
+    m.successBadge.visible = m.top.visible and mode.showBadge
+    m.successCheck.visible = m.successBadge.visible
+    m.successBadge.translation = [994, 346]
+    m.successBadge.width = 48
+    m.successBadge.height = 48
+    ApplyNodeEffect(m.successBadge, 24, 0, &h00000000, invalid, invalid, "none", 0)
+    m.successCheck.translation = m.successBadge.translation
+    m.successCheck.width = 48
+    m.successCheck.height = 48
+
+    m.title.translation = [630, 430]
+    m.title.width = 660
+    m.title.height = 58
+    m.message.translation = [660, 495]
+    m.message.width = 600
+    m.message.height = 84
+    m.firstButton.translation = [732, 728]
+    m.firstButton.width = 220
+    m.secondButton.translation = [972, 728]
+    m.secondButton.width = 240
+    m.firstButton.visible = true
+    m.secondButton.visible = true
+end sub
+
+sub placeSuccessBadge(position as object, size as integer)
+    m.successBadge.visible = true
+    m.successCheck.visible = true
+    m.successBadge.translation = [position[0] - (size / 2), position[1] - (size / 2)]
+    m.successBadge.width = size
+    m.successBadge.height = size
+    ApplyNodeEffect(m.successBadge, size / 2, 0, &h00000000, invalid, invalid, "none", 0)
+    m.successCheck.translation = m.successBadge.translation
+    m.successCheck.width = size
+    m.successCheck.height = size
+end sub
+
+function getMode(kind as dynamic) as object
+    modeName = "SIGN_OUT_CONFIRMATION"
+    if kind = "deleteAccountConfirmation"
+        modeName = "DELETE_ACCOUNT_CONFIRMATION"
+        return {
+            strings: modeName
+            fallbackTitle: "Delete your account?"
+            fallbackMessage: "This permanently removes your profile, watch history and subscription. This cannot be undone."
+            fallbackFirstButton: "Cancel"
+            fallbackSecondButton: "Yes, Delete"
+            profileLayout: false
+            fullScreenSuccess: false
+            showBadge: false
+        }
+    else if kind = "deviceSignOutConfirmation"
+        modeName = "DEVICE_SIGN_OUT_CONFIRMATION"
+        return {
+            strings: modeName
+            fallbackTitle: "Log out {device}?"
+            fallbackMessage: "Are you sure you want to log out? Only {device} will be signed out. Your other devices stay logged in."
+            fallbackFirstButton: "Yes, Log Out"
+            fallbackSecondButton: "Cancel"
+            profileLayout: false
+            fullScreenSuccess: false
+            showBadge: false
+        }
+    else if kind = "deleteProfileConfirmation"
+        modeName = "DELETE_PROFILE_CONFIRMATION"
+        return {
+            strings: modeName
+            fallbackTitle: "Delete Profile?"
+            fallbackMessage: "This profile history will be gone forever and you won't be able to access it again."
+            fallbackFirstButton: "Delete"
+            fallbackSecondButton: "Cancel"
+            profileLayout: true
+            fullScreenSuccess: false
+            showBadge: false
+        }
+    else if kind = "profileCreated"
+        modeName = "PROFILE_CREATED"
+        return {
+            strings: modeName
+            fallbackTitle: "Profile Created!"
+            fallbackMessage: "Your profile is ready. Enjoy a personalized experience."
+            fallbackFirstButton: "Switch Profile"
+            fallbackSecondButton: "Start Watching"
+            profileLayout: true
+            fullScreenSuccess: false
+            showBadge: true
+        }
+    else if kind = "signOutSuccess"
+        modeName = "SIGN_OUT_SUCCESS"
+        return {
+            strings: modeName
+            fallbackTitle: "You've Been Signed Out"
+            fallbackMessage: "You have successfully signed out of your account. Sign in again anytime to continue watching."
+            fallbackFirstButton: "Go to Sign In"
+            fallbackSecondButton: ""
+            profileLayout: false
+            fullScreenSuccess: true
+            showBadge: false
+        }
+    else if kind = "deleteAccountSuccess"
+        modeName = "DELETE_ACCOUNT_SUCCESS"
+        return {
+            strings: modeName
+            fallbackTitle: "Your Account Has Been Deleted"
+            fallbackMessage: "Your account and associated information have been successfully deleted. Thank you for being with us."
+            fallbackFirstButton: "Go to Sign In"
+            fallbackSecondButton: ""
+            profileLayout: false
+            fullScreenSuccess: true
+            showBadge: false
+        }
+    end if
+
+    return {
+        strings: modeName
+        fallbackTitle: "Sign Out?"
+        fallbackMessage: "Are you sure you want to sign out of your account?"
+        fallbackFirstButton: "Cancel"
+        fallbackSecondButton: "Yes, Sign Out"
+        profileLayout: false
+        fullScreenSuccess: false
+        showBadge: false
+    }
+end function
+
+function getLocalized(modeName as string, key as string, fallback as string) as string
+    globalNode = GetGlobalAA()
+    value = RokuCore.GetLocalizedString(globalNode, ["ACCOUNT_DIALOGS", modeName, key], fallback)
+    if modeName = "DEVICE_SIGN_OUT_CONFIRMATION"
+        name = m.top.entityName
+        if name = invalid or name.Trim() = "" then name = "this device"
+        value = value.Replace("{device}", name)
+    end if
+    return value
+end function
+
+function getEntityInitial() as string
+    name = m.top.entityName
+    if name = invalid or name.Trim() = "" then return ""
+    return UCase(Left(name.Trim(), 1))
+end function
+
+function focusInitialAction() as boolean
+    if not m.top.visible then return false
+    m.top.setFocus(true)
+    mode = getMode(m.top.kind)
+    focusedAction = "first"
+    if m.top.kind = "deleteAccountConfirmation" or m.top.kind = "deleteProfileConfirmation" or m.top.kind = "profileCreated"
+        focusedAction = "second"
+    else if mode.fullScreenSuccess
+        focusedAction = "first"
+    else if m.top.kind = "signOutConfirmation" or m.top.kind = "deviceSignOutConfirmation"
+        focusedAction = "first"
+    end if
+    target = m.firstButton
+    if focusedAction = "second" then target = m.secondButton
+    if target = invalid or not target.visible then target = m.firstButton
+    if target = invalid or not target.visible then return false
+    target.setFocus(true)
+    target.callFunc("updateFocus")
+    if not target.isSameNode(m.firstButton) then m.firstButton.callFunc("updateFocus")
+    if m.secondButton.visible then m.secondButton.callFunc("updateFocus")
+    return target.hasFocus()
+end function
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press or not m.top.visible then return false
+    if key = "back"
+        if m.top.previewMode
+            m.top.previewMode = false
+            emitAction("previewClosed")
+            return true
+        end if
+        emitAction("cancel")
+        return true
+    end if
+    if m.top.previewMode and key = "up"
+        movePreview(-1)
+        return true
+    else if m.top.previewMode and key = "down"
+        movePreview(1)
+        return true
+    end if
+    if key <> "left" and key <> "right" then return false
+    if not m.firstButton.visible or not m.secondButton.visible then return true
+
+    if key = "left" and m.secondButton.hasFocus()
+        focusButton(m.firstButton, m.secondButton)
+        return true
+    else if key = "right" and m.firstButton.hasFocus()
+        focusButton(m.secondButton, m.firstButton)
+        return true
+    end if
+    return true
+end function
+
+sub focusButton(target as dynamic, other as dynamic)
+    target.setFocus(true)
+    target.callFunc("updateFocus")
+    other.callFunc("updateFocus")
+end sub
+
+sub onFirstButtonActivated(event as object)
+    if m.top.previewMode
+        focusInitialAction()
+        return
+    end if
+    mode = getMode(m.top.kind)
+    action = "confirm"
+    if m.top.kind = "signOutConfirmation" or m.top.kind = "deleteAccountConfirmation"
+        action = "cancel"
+    else if m.top.kind = "profileCreated"
+        action = "switchProfile"
+    else if mode.fullScreenSuccess
+        action = "goToSignIn"
+    end if
+    emitAction(action)
+end sub
+
+sub onSecondButtonActivated(event as object)
+    if m.top.previewMode
+        focusInitialAction()
+        return
+    end if
+    action = "cancel"
+    if m.top.kind = "signOutConfirmation" or m.top.kind = "deleteAccountConfirmation"
+        action = "confirm"
+    else if m.top.kind = "profileCreated"
+        action = "startWatching"
+    end if
+    emitAction(action)
+end sub
+
+sub emitAction(action as string)
+    m.top.visible = false
+    m.top.action = action
+end sub
+
+function getPreviewKinds() as object
+    return [
+        "signOutConfirmation"
+        "deleteAccountConfirmation"
+        "deviceSignOutConfirmation"
+        "deleteProfileConfirmation"
+        "profileCreated"
+        "signOutSuccess"
+        "deleteAccountSuccess"
+    ]
+end function
+
+function getPreviewHint() as string
+    kinds = getPreviewKinds()
+    current = 0
+    for index = 0 to kinds.Count() - 1
+        if kinds[index] = m.top.kind
+            current = index
+            exit for
+        end if
+    end for
+    hint = getLocalized("PREVIEW", "HINT", "Preview {current} of {total} - Up/Down: change, Back: close")
+    hint = hint.Replace("{current}", (current + 1).ToStr())
+    return hint.Replace("{total}", kinds.Count().ToStr())
+end function
+
+sub movePreview(direction as integer)
+    kinds = getPreviewKinds()
+    current = 0
+    for index = 0 to kinds.Count() - 1
+        if kinds[index] = m.top.kind
+            current = index
+            exit for
+        end if
+    end for
+    current = current + direction
+    if current < 0 then current = kinds.Count() - 1
+    if current >= kinds.Count() then current = 0
+    m.top.kind = kinds[current]
+    focusInitialAction()
+end sub

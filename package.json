@@ -8,6 +8,7 @@
     "build": "bsc",
     "build:tringplay": "bsc --market=tringplay --env=prod",
     "build:tringplay:stage": "bsc --market=tringplay --env=stage",
+    "build:tringplay:stage:debug": "bsc --market=tringplay --env=stage --debug",
     "build:blive": "bsc --market=blive --env=prod",
     "build:blive:stage": "bsc --market=blive --env=stage",
     "build:waypoint": "bsc --market=waypoint --env=prod",

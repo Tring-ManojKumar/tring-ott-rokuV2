@@ -24,7 +24,7 @@ end sub
 
 sub updateButton()
     if m.background = invalid then return
-    theme = GetTheme()
+    theme = mergeThemeDefaults(GetTheme(), m.top.theme)
     w = m.top.width
     h = m.top.height
 

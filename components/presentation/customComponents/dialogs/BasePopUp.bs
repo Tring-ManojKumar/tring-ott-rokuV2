@@ -1,0 +1,161 @@
+sub init()
+    m.backdrop = m.top.findNode("backdrop")
+    m.panel = m.top.findNode("panel")
+    m.titleLabel = m.top.findNode("titleLabel")
+    m.messageLabel = m.top.findNode("messageLabel")
+    m.contentSlot = m.top.findNode("contentSlot")
+    m.activeContent = invalid
+    m.primaryButton = m.top.findNode("primaryButton")
+    m.secondaryButton = m.top.findNode("secondaryButton")
+    m.primaryButton.observeField("activated", "onPrimaryActivated")
+    m.secondaryButton.observeField("activated", "onSecondaryActivated")
+    m.top.visible = false
+    render()
+end sub
+
+sub render(event = invalid as dynamic)
+    if m.panel = invalid then return
+    theme = mergeThemeDefaults(GetTheme(), m.top.theme)
+    style = theme.components.overlay
+    width = style.panelWidth
+    innerWidth = width - style.padding * 2
+    contentHeight = m.top.contentHeight
+    if contentHeight < 0 then contentHeight = 0
+    hasContent = m.top.content <> invalid and contentHeight > 0
+    hasTitle = m.top.title <> ""
+    hasMessage = m.top.message <> ""
+    hasPrimary = m.top.primaryText <> ""
+    hasSecondary = m.top.secondaryText <> ""
+
+    height = style.padding * 2
+    sectionCount = 0
+    if hasTitle then height = height + style.titleHeight : sectionCount = sectionCount + 1
+    if hasMessage then height = height + style.messageHeight : sectionCount = sectionCount + 1
+    if hasContent then height = height + contentHeight : sectionCount = sectionCount + 1
+    if hasPrimary or hasSecondary then height = height + style.buttonHeight : sectionCount = sectionCount + 1
+    if sectionCount > 1 then height = height + (sectionCount - 1) * style.sectionGap
+
+    x = (style.screenWidth - width) / 2
+    y = (style.screenHeight - height) / 2
+    m.backdrop.width = style.screenWidth
+    m.backdrop.height = style.screenHeight
+    m.backdrop.color = ThemeColor(theme.colors[style.backdropColor])
+    m.backdrop.opacity = style.backdropOpacity
+    m.panel.translation = [x, y]
+    m.panel.width = width
+    m.panel.height = height
+    m.panel.color = ThemeColor(theme.colors[style.panelColor])
+    ApplyNodeEffect(m.panel, style.panelRadius, 0, m.panel.color, invalid, invalid, "none", 0)
+
+    currentY = y + style.padding
+    m.titleLabel.visible = hasTitle
+    if hasTitle
+        m.titleLabel.translation = [x + style.padding, currentY]
+        m.titleLabel.width = innerWidth
+        m.titleLabel.height = style.titleHeight
+        m.titleLabel.text = m.top.title
+        m.titleLabel.color = ThemeColor(theme.colors[style.titleColor])
+        m.titleLabel.font = CreateThemeFont(theme.typography.fonts.semibold, theme.typography.sizes.heading)
+        currentY = currentY + style.titleHeight + style.sectionGap
+    end if
+    m.messageLabel.visible = hasMessage
+    if hasMessage
+        m.messageLabel.translation = [x + style.padding, currentY]
+        m.messageLabel.width = innerWidth
+        m.messageLabel.height = style.messageHeight
+        m.messageLabel.text = m.top.message
+        m.messageLabel.color = ThemeColor(theme.colors[style.messageColor])
+        m.messageLabel.font = CreateThemeFont(theme.typography.fonts.regular, theme.typography.sizes.body)
+        currentY = currentY + style.messageHeight + style.sectionGap
+    end if
+    contentChanged = false
+    if hasContent
+        if m.activeContent = invalid
+            contentChanged = true
+        else
+            contentChanged = not m.activeContent.isSameNode(m.top.content)
+        end if
+    else if m.activeContent <> invalid
+        contentChanged = true
+    end if
+    if contentChanged
+        if m.contentSlot.getChildCount() > 0 then m.contentSlot.removeChildrenIndex(m.contentSlot.getChildCount(), 0)
+        m.activeContent = invalid
+        if hasContent
+            m.contentSlot.appendChild(m.top.content)
+            m.activeContent = m.top.content
+        end if
+    end if
+    if hasContent
+        m.contentSlot.translation = [x + style.padding, currentY]
+        currentY = currentY + contentHeight + style.sectionGap
+    end if
+
+    m.primaryButton.text = m.top.primaryText
+    m.secondaryButton.text = m.top.secondaryText
+    m.primaryButton.theme = m.top.theme
+    m.secondaryButton.theme = m.top.theme
+    m.primaryButton.visible = hasPrimary
+    m.secondaryButton.visible = hasSecondary
+    buttonCount = 0
+    if hasPrimary then buttonCount = buttonCount + 1
+    if hasSecondary then buttonCount = buttonCount + 1
+    if buttonCount > 0
+        totalWidth = buttonCount * style.buttonWidth + (buttonCount - 1) * style.buttonGap
+        buttonX = x + (width - totalWidth) / 2
+        for each button in [m.primaryButton, m.secondaryButton]
+            if button.visible
+                button.width = style.buttonWidth
+                button.height = style.buttonHeight
+                button.translation = [buttonX, currentY]
+                buttonX = buttonX + style.buttonWidth + style.buttonGap
+            end if
+        end for
+    end if
+end sub
+
+function focusInitialAction() as boolean
+    if not m.top.visible then return false
+    target = m.primaryButton
+    if not target.visible then target = m.secondaryButton
+    if not target.visible
+        m.top.focusable = true
+        m.top.setFocus(true)
+        return m.top.hasFocus()
+    end if
+    m.top.focusable = true
+    m.top.setFocus(true)
+    target.setFocus(true)
+    target.callFunc("updateFocus")
+    return target.hasFocus()
+end function
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not m.top.visible or not press then return false
+    if key = "back"
+        m.top.action = "back"
+        return true
+    end if
+    if key = "left" or key = "right"
+        if not m.primaryButton.hasFocus() and not m.secondaryButton.hasFocus() then return false
+        if m.primaryButton.visible and m.secondaryButton.visible
+            if key = "left" and m.secondaryButton.hasFocus()
+                m.primaryButton.setFocus(true)
+            else if key = "right" and m.primaryButton.hasFocus()
+                m.secondaryButton.setFocus(true)
+            end if
+            m.primaryButton.callFunc("updateFocus")
+            m.secondaryButton.callFunc("updateFocus")
+        end if
+        return true
+    end if
+    return false
+end function
+
+sub onPrimaryActivated(event as object)
+    m.top.action = "primary"
+end sub
+
+sub onSecondaryActivated(event as object)
+    m.top.action = "secondary"
+end sub

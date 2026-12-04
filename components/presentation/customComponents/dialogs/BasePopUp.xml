@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<component name="BasePopUp" extends="Group">
+    <interface>
+        <field id="title" type="string" value="" onChange="render" />
+        <field id="message" type="string" value="" onChange="render" />
+        <field id="primaryText" type="string" value="" onChange="render" />
+        <field id="secondaryText" type="string" value="" onChange="render" />
+        <field id="content" type="node" onChange="render" />
+        <field id="contentHeight" type="float" value="0" onChange="render" />
+        <field id="theme" type="assocarray" onChange="render" />
+        <field id="action" type="string" value="" alwaysNotify="true" />
+        <function name="focusInitialAction" />
+        <function name="onKeyEvent" />
+    </interface>
+    <children>
+        <Rectangle id="backdrop" />
+        <Rectangle id="panel" />
+        <Label id="titleLabel" horizAlign="center" vertAlign="center" wrap="true" />
+        <Label id="messageLabel" horizAlign="center" vertAlign="center" wrap="true" />
+        <Group id="contentSlot" />
+        <AppButton id="primaryButton" variant="primary" />
+        <AppButton id="secondaryButton" variant="secondary" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/utils/theme/GeneratedTheme.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Theme.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Colors.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Typography.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Effects.bs" />
+    <script type="text/brightscript" uri="BasePopUp.bs" />
+</component>

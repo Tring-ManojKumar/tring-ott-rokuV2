@@ -1,0 +1,15 @@
+namespace tests.components
+    @SGNode("BaseAlert")
+    @suite("Base alert")
+    class BaseAlertTests extends rooibos.BaseTestSuite
+        @describe("single action")
+        @it("uses the shared popup action contract")
+        function rendersSingleAction()
+            m.top.primaryText = "OK"
+            m.assertTrue(m.top.findNode("primaryButton").visible)
+            m.assertFalse(m.top.findNode("secondaryButton").visible)
+            m.top.findNode("primaryButton").activated = { text: "OK" }
+            m.assertEqual(m.top.action, "primary")
+        end function
+    end class
+end namespace

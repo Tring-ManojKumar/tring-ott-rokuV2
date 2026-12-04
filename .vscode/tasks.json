@@ -46,6 +46,12 @@
       "type": "shell"
     },
     {
+      "label": "build:tringplay:stage:debug",
+      "command": "npm run build:tringplay:stage:debug",
+      "type": "shell",
+      "group": "build"
+    },
+    {
       "label": "build:test",
       "command": "npm run test:build",
       "type": "shell",

@@ -12,6 +12,36 @@ archive `out/roku-deploy.zip`.
 VS Code launch configurations explicitly include `assets/**/*` so their
 debug-deployment archive also contains the selected market assets.
 
+### Deploy and debug the TringPlay stage build
+
+Install the recommended Roku BrightScript extension in VS Code, enable
+Developer Application Installer on your Roku, and connect your computer and
+Roku to the same network. Press F5 and choose **TringPlay Stage (Debug)**.
+VS Code builds the stage environment with debug constants enabled, then prompts
+for the Roku's IP address and developer password before installing and
+attaching the debugger. The Settings screen's **Dialog previews** entry is
+available in this debug build; open Settings with the Roku remote's Options
+button.
+
+You can also build without deploying by running
+`npm run build:tringplay:stage:debug`; the Roku archive is written to
+`out/roku-tringplay-stage.zip`.
+
+The debug **Dialog previews** menu includes Base alert and Base popup. These
+share a reusable `BasePopUp` interface: callers provide localized `title`,
+`message`, `primaryText` and optional `secondaryText`, then observe `action`
+(`primary`, `secondary` or `back`) and decide when to hide the overlay and
+restore focus. `BaseAlert` uses the same interface, typically with one action.
+For custom popup content, set `content` and its `contentHeight`; its size is
+included in the panel layout.
+
+Overlay geometry and color roles are configured in
+`assets/markets/base/config.ts` under `theme.components.overlay` and may be
+overridden per market. Fonts and color values come from the theme. A caller can
+also assign a partial `theme` override, including API-provided values, to update
+the overlay and its buttons. Automatic mapping of remote palette and contrast
+settings into this theme is not yet implemented.
+
 ## Logging
 
 Use `AppLogDebug`, `AppLogInfo`, `AppLogWarn`, and `AppLogError` from

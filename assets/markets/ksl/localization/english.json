@@ -281,5 +281,69 @@
             "TITLE": "Retry In Sometime",
             "DESCRIPTION": "There was an error. If the problem persists, try restarting the app."
         }
+    },
+    "ACCOUNT_DIALOGS": {
+        "SIGN_OUT_CONFIRMATION": {
+            "TITLE": "Sign Out?",
+            "MESSAGE": "Are you sure you want to sign out of your account?",
+            "FIRST_BUTTON": "Cancel",
+            "SECOND_BUTTON": "Yes, Sign Out"
+        },
+        "DELETE_ACCOUNT_CONFIRMATION": {
+            "TITLE": "Delete your account?",
+            "MESSAGE": "This permanently removes your profile, watch history and subscription. This cannot be undone.",
+            "FIRST_BUTTON": "Cancel",
+            "SECOND_BUTTON": "Yes, Delete"
+        },
+        "DEVICE_SIGN_OUT_CONFIRMATION": {
+            "TITLE": "Log out {device}?",
+            "MESSAGE": "Are you sure you want to log out? Only {device} will be signed out. Your other devices stay logged in.",
+            "FIRST_BUTTON": "Yes, Log Out",
+            "SECOND_BUTTON": "Cancel"
+        },
+        "DELETE_PROFILE_CONFIRMATION": {
+            "TITLE": "Delete Profile?",
+            "MESSAGE": "This profile history will be gone forever and you won't be able to access it again.",
+            "FIRST_BUTTON": "Delete",
+            "SECOND_BUTTON": "Cancel"
+        },
+        "PROFILE_CREATED": {
+            "TITLE": "Profile Created!",
+            "MESSAGE": "Your profile is ready. Enjoy a personalized experience.",
+            "FIRST_BUTTON": "Switch Profile",
+            "SECOND_BUTTON": "Start Watching"
+        },
+        "SIGN_OUT_SUCCESS": {
+            "TITLE": "You've Been Signed Out",
+            "MESSAGE": "You have successfully signed out of your account. Sign in again anytime to continue watching.",
+            "FIRST_BUTTON": "Go to Sign In"
+        },
+        "DELETE_ACCOUNT_SUCCESS": {
+            "TITLE": "Your Account Has Been Deleted",
+            "MESSAGE": "Your account and associated information have been successfully deleted. Thank you for being with us.",
+            "FIRST_BUTTON": "Go to Sign In"
+        },
+        "SIGNING_OUT": {
+            "STATUS": "Signing out..."
+        },
+        "PREVIEW": {
+            "MENU_ITEM": "Dialog previews",
+            "BASE_ALERT": "Base alert",
+            "BASE_POPUP": "Base popup",
+            "BASE_TITLE": "Example message",
+            "BASE_MESSAGE": "This is a preview of the shared overlay.",
+            "BASE_PRIMARY": "OK",
+            "BASE_SECONDARY": "Cancel",
+            "HINT": "Preview {current} of {total} - Back: return to list",
+            "DESCRIPTION": "Choose a dialog to preview.",
+            "BACK_TO_SETTINGS": "Back to Settings",
+            "SIGN_OUT_CONFIRMATION": "Sign-out confirmation",
+            "DELETE_ACCOUNT_CONFIRMATION": "Account deletion confirmation",
+            "DEVICE_SIGN_OUT_CONFIRMATION": "Device sign-out confirmation",
+            "DELETE_PROFILE_CONFIRMATION": "Profile deletion confirmation",
+            "PROFILE_CREATED": "Profile created success",
+            "SIGN_OUT_SUCCESS": "Sign-out success",
+            "DELETE_ACCOUNT_SUCCESS": "Account deletion success"
+        }
     }
 }

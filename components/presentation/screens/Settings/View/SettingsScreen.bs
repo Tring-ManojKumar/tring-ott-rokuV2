@@ -11,10 +11,19 @@ sub init()
     m.languages = []
     m.selectedLanguageCode = ""
     m.isChoosingLanguage = false
+    m.isChoosingDialogPreview = false
     m.isInitialized = false
     m.cleanedUp = false
+    m.dialogPreviewIndex = -1
+    m.logoutIndex = -1
     m.logoutTask = m.top.findNode("logoutTask")
+    m.dialog = m.top.findNode("accountDialog")
+    m.baseAlert = m.top.findNode("baseAlertPreview")
+    m.basePopUp = m.top.findNode("basePopUpPreview")
     m.logoutTask.observeField("requestState", "onLogoutStateChanged")
+    m.dialog.observeField("action", "onAccountDialogAction")
+    m.baseAlert.observeField("action", "onBasePreviewAction")
+    m.basePopUp.observeField("action", "onBasePreviewAction")
     m.viewModel.observeField("selectedLanguageCode", "onSelectedLanguageChanged")
     m.list.observeField("itemSelected", "onItemSelected")
     if m.top.navigationParams <> invalid then initializeSettings(m.top.navigationParams)
@@ -23,15 +32,36 @@ end sub
 sub onLogoutStateChanged(event as object)
     state = event.getData()
     if state = "SUCCESS"
-        m.details.text = "Signed out."
+        m.dialog.kind = "signOutSuccess"
+        m.dialog.visible = true
+        m.dialog.callFunc("focusInitialAction")
+    else if state = "ERROR"
+        m.details.text = m.logoutTask.errorMessage
+    end if
+end sub
+
+sub onAccountDialogAction(event as object)
+    action = event.getData()
+    if action = "cancel"
+        m.list.setFocus(true)
+    else if action = "previewClosed"
+        m.list.setFocus(true)
+    else if action = "confirm" and m.dialog.kind = "signOutConfirmation"
+        m.details.text = RokuCore.GetLocalizedString(GetGlobalAA(), ["ACCOUNT_DIALOGS", "SIGNING_OUT", "STATUS"], "Signing out...")
+        m.logoutTask.control = "RUN"
+    else if action = "goToSignIn"
         scene = m.top.getScene()
         if scene <> invalid and scene.hasField("navigationEvent")
             events = new NavigationEvents()
             scene.navigationEvent = events.reset(AppRoutes.AUTH_CHECK)
         end if
-    else if state = "ERROR"
-        m.details.text = m.logoutTask.errorMessage
     end if
+end sub
+
+sub onBasePreviewAction(event as object)
+    m.baseAlert.visible = false
+    m.basePopUp.visible = false
+    m.list.setFocus(true)
 end sub
 
 sub onFrameworkCleanupRequested(event as object)
@@ -41,6 +71,9 @@ sub onFrameworkCleanupRequested(event as object)
     if m.viewModel <> invalid then m.viewModel.unobserveField("selectedLanguageCode")
     if m.list <> invalid then m.list.unobserveField("itemSelected")
     if m.logoutTask <> invalid then m.logoutTask.unobserveField("requestState")
+    if m.dialog <> invalid then m.dialog.unobserveField("action")
+    if m.baseAlert <> invalid then m.baseAlert.unobserveField("action")
+    if m.basePopUp <> invalid then m.basePopUp.unobserveField("action")
     if m.top <> invalid then m.top.unobserveField("navigationParams")
 end sub
 
@@ -67,9 +100,23 @@ sub initializeSettings(params as dynamic)
 end sub
 
 function setInitialFocus() as boolean
+    if m.baseAlert.visible then return m.baseAlert.callFunc("focusInitialAction")
+    if m.basePopUp.visible then return m.basePopUp.callFunc("focusInitialAction")
+    if m.dialog <> invalid and m.dialog.visible
+        return m.dialog.callFunc("focusInitialAction")
+    end if
     if m.list = invalid then return false
     m.list.setFocus(true)
     return m.list.hasFocus()
+end function
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if m.baseAlert.visible then return m.baseAlert.callFunc("onKeyEvent", key, press)
+    if m.basePopUp.visible then return m.basePopUp.callFunc("onKeyEvent", key, press)
+    if m.dialog <> invalid and m.dialog.visible
+        return m.dialog.callFunc("onKeyEvent", key, press)
+    end if
+    return false
 end function
 
 sub onSelectedLanguageChanged(event as object)
@@ -79,6 +126,9 @@ end sub
 
 sub showMainSettings()
     m.isChoosingLanguage = false
+    m.isChoosingDialogPreview = false
+    m.dialogPreviewIndex = -1
+    m.logoutIndex = -1
     items = CreateObject("roSGNode", "ContentNode")
     addSettingItem(items, "Terms of Use")
     addSettingItem(items, "Privacy Policy")
@@ -87,15 +137,36 @@ sub showMainSettings()
     if selectedName <> "" then languageLabel = languageLabel + " - " + selectedName
     addSettingItem(items, languageLabel)
     addSettingItem(items, "Display")
+#if isDebugBuild
+    m.dialogPreviewIndex = items.getChildCount()
+    previewLabel = RokuCore.GetLocalizedString(GetGlobalAA(), ["ACCOUNT_DIALOGS", "PREVIEW", "MENU_ITEM"], "Dialog previews")
+    addSettingItem(items, previewLabel)
+#end if
     if RokuCore.GetRuntimeAccessToken(GetGlobalAA()) <> ""
+        m.logoutIndex = items.getChildCount()
         addSettingItem(items, "Log Out")
     end if
     m.list.content = items
     m.list.jumpToItem = 0
 end sub
 
+sub showDialogPreviews()
+    m.isChoosingDialogPreview = true
+    items = CreateObject("roSGNode", "ContentNode")
+    for each mode in getDialogPreviewModes()
+        label = RokuCore.GetLocalizedString(GetGlobalAA(), ["ACCOUNT_DIALOGS", "PREVIEW", mode.labelKey], mode.fallbackLabel)
+        addSettingItem(items, label)
+    end for
+    backLabel = RokuCore.GetLocalizedString(GetGlobalAA(), ["ACCOUNT_DIALOGS", "PREVIEW", "BACK_TO_SETTINGS"], "Back to Settings")
+    addSettingItem(items, backLabel)
+    m.list.content = items
+    m.list.jumpToItem = 0
+    m.details.text = RokuCore.GetLocalizedString(GetGlobalAA(), ["ACCOUNT_DIALOGS", "PREVIEW", "DESCRIPTION"], "Choose a dialog to preview.")
+end sub
+
 sub showLanguageChoices()
     m.isChoosingLanguage = true
+    m.isChoosingDialogPreview = false
     items = CreateObject("roSGNode", "ContentNode")
     for each language in m.languages
         if language <> invalid and language.code <> invalid and language.name <> invalid
@@ -120,6 +191,25 @@ end sub
 sub onItemSelected(event as object)
     index = event.getData()
     if index = invalid or index < 0 then return
+
+    if m.isChoosingDialogPreview
+        modes = getDialogPreviewModes()
+        if index >= modes.Count()
+            showMainSettings()
+            return
+        end if
+        mode = modes[index]
+        if mode.kind = "baseAlert" or mode.kind = "basePopUp"
+            showBasePreview(mode.kind)
+            return
+        end if
+        m.dialog.kind = mode.kind
+        m.dialog.entityName = mode.entityName
+        m.dialog.previewMode = true
+        m.dialog.visible = true
+        m.dialog.callFunc("focusInitialAction")
+        return
+    end if
 
     if m.isChoosingLanguage
         if index >= m.languages.count()
@@ -151,11 +241,86 @@ sub onItemSelected(event as object)
         showLanguageChoices()
     else if index = 3
         m.details.text = "No user-selectable display preferences are mapped in the available Registry plan. The app currently uses its packaged theme."
-    else if index = 4 and RokuCore.GetRuntimeAccessToken(GetGlobalAA()) <> ""
-        m.details.text = "Signing out..."
-        m.logoutTask.control = "RUN"
+    else if m.dialogPreviewIndex >= 0 and index = m.dialogPreviewIndex
+        showDialogPreviews()
+    else if m.logoutIndex >= 0 and index = m.logoutIndex
+        m.dialog.kind = "signOutConfirmation"
+        m.dialog.visible = true
+        m.dialog.callFunc("focusInitialAction")
     end if
 end sub
+
+sub showBasePreview(kind as string)
+    preview = m.basePopUp
+    if kind = "baseAlert" then preview = m.baseAlert
+    globalNode = GetGlobalAA()
+    preview.title = RokuCore.GetLocalizedString(globalNode, ["ACCOUNT_DIALOGS", "PREVIEW", "BASE_TITLE"], "Example message")
+    preview.message = RokuCore.GetLocalizedString(globalNode, ["ACCOUNT_DIALOGS", "PREVIEW", "BASE_MESSAGE"], "This is a preview of the shared overlay.")
+    preview.primaryText = RokuCore.GetLocalizedString(globalNode, ["ACCOUNT_DIALOGS", "PREVIEW", "BASE_PRIMARY"], "OK")
+    preview.secondaryText = ""
+    if kind = "basePopUp"
+        preview.secondaryText = RokuCore.GetLocalizedString(globalNode, ["ACCOUNT_DIALOGS", "PREVIEW", "BASE_SECONDARY"], "Cancel")
+    end if
+    preview.visible = true
+    preview.callFunc("focusInitialAction")
+end sub
+
+function getDialogPreviewModes() as object
+    return [
+        {
+            kind: "baseAlert"
+            labelKey: "BASE_ALERT"
+            fallbackLabel: "Base alert"
+        }
+        {
+            kind: "basePopUp"
+            labelKey: "BASE_POPUP"
+            fallbackLabel: "Base popup"
+        }
+        {
+            kind: "signOutConfirmation"
+            labelKey: "SIGN_OUT_CONFIRMATION"
+            fallbackLabel: "Sign-out confirmation"
+            entityName: ""
+        }
+        {
+            kind: "deleteAccountConfirmation"
+            labelKey: "DELETE_ACCOUNT_CONFIRMATION"
+            fallbackLabel: "Account deletion confirmation"
+            entityName: ""
+        }
+        {
+            kind: "deviceSignOutConfirmation"
+            labelKey: "DEVICE_SIGN_OUT_CONFIRMATION"
+            fallbackLabel: "Device sign-out confirmation"
+            entityName: "Living Room TV"
+        }
+        {
+            kind: "deleteProfileConfirmation"
+            labelKey: "DELETE_PROFILE_CONFIRMATION"
+            fallbackLabel: "Profile deletion confirmation"
+            entityName: "Kids"
+        }
+        {
+            kind: "profileCreated"
+            labelKey: "PROFILE_CREATED"
+            fallbackLabel: "Profile created"
+            entityName: ""
+        }
+        {
+            kind: "signOutSuccess"
+            labelKey: "SIGN_OUT_SUCCESS"
+            fallbackLabel: "Sign-out success"
+            entityName: ""
+        }
+        {
+            kind: "deleteAccountSuccess"
+            labelKey: "DELETE_ACCOUNT_SUCCESS"
+            fallbackLabel: "Account deletion success"
+            entityName: ""
+        }
+    ]
+end function
 
 function getLanguageName(code as string) as string
     if code = "" then return ""

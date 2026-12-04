@@ -249,5 +249,69 @@
             "TITLE": "Inténtalo de nuevo más tarde",
             "DESCRIPTION": "Hubo un error. Si el problema persiste, prueba reiniciar la aplicación."
         }
+    },
+    "ACCOUNT_DIALOGS": {
+        "SIGN_OUT_CONFIRMATION": {
+            "TITLE": "¿Cerrar sesión?",
+            "MESSAGE": "¿Seguro que quieres cerrar sesión en tu cuenta?",
+            "FIRST_BUTTON": "Cancelar",
+            "SECOND_BUTTON": "Sí, cerrar sesión"
+        },
+        "DELETE_ACCOUNT_CONFIRMATION": {
+            "TITLE": "¿Eliminar tu cuenta?",
+            "MESSAGE": "Esto eliminará permanentemente tu perfil, historial de reproducción y suscripción. Esta acción no se puede deshacer.",
+            "FIRST_BUTTON": "Cancelar",
+            "SECOND_BUTTON": "Sí, eliminar"
+        },
+        "DEVICE_SIGN_OUT_CONFIRMATION": {
+            "TITLE": "¿Cerrar sesión en {device}?",
+            "MESSAGE": "¿Seguro que quieres cerrar sesión? Solo se cerrará la sesión en {device}. Tus otros dispositivos seguirán conectados.",
+            "FIRST_BUTTON": "Sí, cerrar sesión",
+            "SECOND_BUTTON": "Cancelar"
+        },
+        "DELETE_PROFILE_CONFIRMATION": {
+            "TITLE": "¿Eliminar perfil?",
+            "MESSAGE": "El historial de este perfil se eliminará para siempre y no podrás volver a acceder a él.",
+            "FIRST_BUTTON": "Eliminar",
+            "SECOND_BUTTON": "Cancelar"
+        },
+        "PROFILE_CREATED": {
+            "TITLE": "¡Perfil creado!",
+            "MESSAGE": "Tu perfil está listo. Disfruta de una experiencia personalizada.",
+            "FIRST_BUTTON": "Cambiar perfil",
+            "SECOND_BUTTON": "Empezar a ver"
+        },
+        "SIGN_OUT_SUCCESS": {
+            "TITLE": "Has cerrado sesión",
+            "MESSAGE": "Has cerrado sesión correctamente. Vuelve a iniciar sesión cuando quieras para seguir viendo contenido.",
+            "FIRST_BUTTON": "Ir a iniciar sesión"
+        },
+        "DELETE_ACCOUNT_SUCCESS": {
+            "TITLE": "Tu cuenta ha sido eliminada",
+            "MESSAGE": "Tu cuenta y la información asociada se han eliminado correctamente. Gracias por acompañarnos.",
+            "FIRST_BUTTON": "Ir a iniciar sesión"
+        },
+        "SIGNING_OUT": {
+            "STATUS": "Cerrando sesión..."
+        },
+        "PREVIEW": {
+            "MENU_ITEM": "Vista previa de diálogos",
+            "BASE_ALERT": "Alerta base",
+            "BASE_POPUP": "Ventana emergente base",
+            "BASE_TITLE": "Mensaje de ejemplo",
+            "BASE_MESSAGE": "Esta es una vista previa de la ventana compartida.",
+            "BASE_PRIMARY": "Aceptar",
+            "BASE_SECONDARY": "Cancelar",
+            "HINT": "Vista {current} de {total} - Atrás: volver a la lista",
+            "DESCRIPTION": "Elige un diálogo para obtener una vista previa.",
+            "BACK_TO_SETTINGS": "Volver a Configuración",
+            "SIGN_OUT_CONFIRMATION": "Confirmación de cierre de sesión",
+            "DELETE_ACCOUNT_CONFIRMATION": "Confirmación de eliminación de cuenta",
+            "DEVICE_SIGN_OUT_CONFIRMATION": "Confirmación de cierre de sesión del dispositivo",
+            "DELETE_PROFILE_CONFIRMATION": "Confirmación de eliminación de perfil",
+            "PROFILE_CREATED": "Éxito al crear el perfil",
+            "SIGN_OUT_SUCCESS": "Cierre de sesión exitoso",
+            "DELETE_ACCOUNT_SUCCESS": "Eliminación de cuenta exitosa"
+        }
     }
 }

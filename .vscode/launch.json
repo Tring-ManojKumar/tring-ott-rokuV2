@@ -81,6 +81,38 @@
         {
             "type": "brightscript",
             "request": "launch",
+            "name": "TringPlay Stage (Debug)",
+            "rootDir": "${workspaceFolder}/.build",
+            "files": [
+                "source/**/*.*",
+                "componentLibraries/**/*.*",
+                "components/**/*.*",
+                "adapters/**/*.*",
+                "config/**/*.*",
+                "data/**/*.*",
+                "domain/**/*.*",
+                "enums/**/*.*",
+                "images/**/*.*",
+                "locale/**/*",
+                "fonts/**/*",
+                "managers/**/*.*",
+                "services/**/*.*",
+                "tasks/**/*.*",
+                "utils/**/*.*",
+                "assets/**/*",
+                "manifest"
+            ],
+            "injectRdbOnDeviceComponent": true,
+            "enableDebugProtocol": true,
+            "preLaunchTask": "build:tringplay:stage:debug",
+            "envFile": "${workspaceFolder}/.env.stage",
+            "host": "10.1.0.191",
+            "password": "abcd",
+            "stopOnEntry": false
+        },
+        {
+            "type": "brightscript",
+            "request": "launch",
             "name": "KSL (Stage)",
             "rootDir": "${workspaceFolder}/.build",
             "files": [
@@ -201,6 +233,19 @@
             "envFile": "${workspaceFolder}/.env.prod",
             "host": "${env:ROKU_HOST}",
             "password": "${env:ROKU_PASS}"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "rokuHost",
+            "type": "promptString",
+            "description": "Roku IP address"
+        },
+        {
+            "id": "rokuPassword",
+            "type": "promptString",
+            "description": "Roku developer mode password",
+            "password": true
         }
     ]
 }

@@ -33,6 +33,24 @@ interface Theme {
         buttons?: Record<string, Record<string, string | number>>;
         labels?: Record<string, Record<string, string | number>>;
         cards?: Record<string, Record<string, string | number>>;
+        overlay?: {
+            screenWidth: number;
+            screenHeight: number;
+            panelWidth: number;
+            panelRadius: number;
+            padding: number;
+            titleHeight: number;
+            messageHeight: number;
+            sectionGap: number;
+            buttonWidth: number;
+            buttonHeight: number;
+            buttonGap: number;
+            backdropOpacity: number;
+            backdropColor: string;
+            panelColor: string;
+            titleColor: string;
+            messageColor: string;
+        };
     };
 }
 

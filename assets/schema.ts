@@ -33,6 +33,7 @@ interface Theme {
         buttons?: Record<string, Record<string, string | number>>;
         labels?: Record<string, Record<string, string | number>>;
         cards?: Record<string, Record<string, string | number>>;
+        menu?: { collapsedMaskUri?: string; expandedMaskUri?: string };
     };
 }
 

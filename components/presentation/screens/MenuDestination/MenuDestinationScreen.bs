@@ -130,6 +130,13 @@ function setInitialFocus() as boolean
     if m.requestController <> invalid and m.requestController.fallbackVisible
         return m.requestController.callFunc("focusInitialAction")
     end if
+    params = m.top.navigationParams
+    if params <> invalid and params.focusContent = true and m.contentGrid.visible and m.contentGrid.content <> invalid and m.contentGrid.content.getChildCount() > 0
+        m.menuBar.expanded = false
+        m.contentGrid.setFocus(true)
+        m.menuBar.callFunc("refreshFocusState")
+        if m.contentGrid.isInFocusChain() then return true
+    end if
     return m.menuBar.callFunc("focusMenu")
 end function
 
@@ -160,6 +167,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         m.menuBar.expanded = false
         m.menuBar.setFocus(false)
         m.contentGrid.setFocus(true)
+        m.menuBar.callFunc("refreshFocusState")
         return m.contentGrid.hasFocus()
     end if
     if key = "left" and isDestinationContentFocused()

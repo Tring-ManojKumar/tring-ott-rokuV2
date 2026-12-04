@@ -12,6 +12,13 @@ archive `out/roku-deploy.zip`.
 VS Code launch configurations explicitly include `assets/**/*` so their
 debug-deployment archive also contains the selected market assets.
 
+Menu mask URIs are configured under `theme.components.menu` in each market's
+`config.ts`. The `$$RES$$` segment is replaced by Roku using the market
+manifest's `uri_resolution_autosub`; keep both menu mask images in each of
+`images/sd`, `images/hd`, and `images/fhd`. The manifests currently use an
+FHD layout, which Roku scales for other display resolutions. MaskGroup scales
+the entire mask bitmap; it does not apply nine-patch stretch regions.
+
 ## Logging
 
 Use `AppLogDebug`, `AppLogInfo`, `AppLogWarn`, and `AppLogError` from

@@ -24,6 +24,10 @@ export const tringplayConfig: Config = {
             primary: { colors: ["#F90D3D", "#F90E78"], style: "linear", angle: 90 }
         },
         components: {
+            menu: {
+                collapsedMaskUri: "pkg:/assets/images/$$RES$$/menu_mask_Col.9.png",
+                expandedMaskUri: "pkg:/assets/images/$$RES$$/menu_mask_Exp.9.png"
+            },
             cards: {
                 plain: { border: "surface", borderWidth: 0 },
                 outlined: { background: "surface", border: "textPrimary", borderWidth: 6 }

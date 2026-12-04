@@ -77,16 +77,18 @@ function GetDesignTokenDefaults() as object
                 text: "textPrimary"
                 selectedText: "accent"
                 inactiveOpacity: 0.7
-                collapsedPanelWidth: 84
+                collapsedPanelWidth: 80
                 panelWidth: 260
                 panelHeight: 520
                 panelRadius: 40
+                collapsedMaskUri: "pkg:/assets/images/$$RES$$/menu_mask_Col.9.png"
+                expandedMaskUri: "pkg:/assets/images/$$RES$$/menu_mask_Exp.9.png"
                 rowWidth: 212
                 rowHeight: 32
                 rowGap: 40
                 paddingTop: 28
                 paddingHorizontal: 24
-                iconSize: 24
+                iconSize: 32
                 iconLabelGap: 20
                 fontSize: 24
             }

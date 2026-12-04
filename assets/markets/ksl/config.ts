@@ -7,6 +7,7 @@ export const kslConfig: Config = {
   theme: {
     colors: { background: "#002147", surface: "#143356", textPrimary: "#FFFFFF", textSecondary: "#CCD3DA", accent: "#4EABE9", focus: "#4EABE9", disabled: "#667A91" },
     gradients: { primary: { colors: ["#4EABE9", "#2878B8"], style: "linear", angle: 270 } },
+    components: { menu: { collapsedMaskUri: "pkg:/assets/images/$$RES$$/menu_mask_Col.9.png", expandedMaskUri: "pkg:/assets/images/$$RES$$/menu_mask_Exp.9.png" } },
     typography: { fonts: { regular: "fonts/Urbanist-Regular.ttf", medium: "fonts/Urbanist-Medium.ttf", bold: "fonts/Urbanist-Bold.ttf", semibold: "fonts/Urbanist-SemiBold.ttf" }, sizes: { display: 42, heading: 32, title: 26, body: 20, caption: 16, button: 20 } },
     icons: { home: "pkg:/assets/images/app_logo.png", search: "pkg:/assets/images/Headphone.png", back: "pkg:/assets/images/arrow.png", play: "pkg:/assets/images/icon-play.png", settings: "pkg:/assets/images/setting-logo.png" }
   },

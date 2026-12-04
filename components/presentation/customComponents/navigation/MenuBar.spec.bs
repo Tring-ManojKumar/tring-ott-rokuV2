@@ -64,6 +64,7 @@ namespace tests.components
             event = m.top.callFunc("buildMenuNavigationEvent", 0)
             m.assertEqual(event.type, "reset")
             m.assertEqual(event.route, "home")
+            m.assertTrue(event.params.focusContent)
         end function
 
         @it("replaces a destination when switching pages so Back returns to Home")
@@ -132,6 +133,8 @@ namespace tests.components
             m.top.callFunc("configureMenu", appConfig)
             m.assertEqual(m.rows.Count(), 4)
             m.assertEqual(m.top.height, 304)
+            m.assertEqual(m.surface.height, 304)
+            m.assertEqual(m.panelMask.maskUri, GetTheme().components.menu.expandedMaskUri)
 
             appConfig.menu = [
                 { label: "One", type: "media", contentId: "one" }
@@ -144,7 +147,125 @@ namespace tests.components
             ]
             m.top.callFunc("configureMenu", appConfig)
             m.assertEqual(m.rows.Count(), 8)
-            m.assertEqual(m.top.height, 592)
+            m.assertEqual(m.top.height, 520)
+            m.assertTrue(m.scrollDown.visible)
+            m.assertFalse(m.scrollUp.visible)
+            m.assertEqual(m.surface.height, 520)
+            m.assertEqual(m.panelMask.maskUri, GetTheme().components.menu.expandedMaskUri)
+        end function
+
+        @it("keeps seven rows at the maximum height without scrolling")
+        function fitsSevenRows()
+            appConfig = {
+                content: []
+                menu: [
+                    { label: "One", type: "media", contentId: "one" }
+                    { label: "Two", type: "media", contentId: "two" }
+                    { label: "Three", type: "media", contentId: "three" }
+                    { label: "Four", type: "media", contentId: "four" }
+                    { label: "Five", type: "media", contentId: "five" }
+                    { label: "Six", type: "media", contentId: "six" }
+                ]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            m.assertEqual(m.rows.Count(), 7)
+            m.assertEqual(m.top.height, 520)
+            m.assertFalse(m.scrollUp.visible)
+            m.assertFalse(m.scrollDown.visible)
+            m.assertTrue(m.rows[6].row.visible)
+            m.assertEqual(m.rows[0].row.translation[1], 28)
+            m.assertEqual(m.rows[6].row.translation[1], 460)
+        end function
+
+        @it("uses the configured mask at both menu sizes")
+        function preservesCollapsedBackground()
+            appConfig = {
+                content: []
+                menu: [{ label: "One", type: "media", contentId: "one" }]
+                features: {}
+            }
+            if not m.global.hasField("nodeEffectsEnabled") then m.global.addField("nodeEffectsEnabled", "boolean", false)
+            animationsEnabled = m.global.nodeEffectsEnabled
+            m.global.nodeEffectsEnabled = false
+            m.top.expanded = false
+            m.top.callFunc("configureMenu", appConfig)
+            m.assertEqual(m.top.width, 80)
+            m.assertEqual(m.surface.width, 80)
+            m.assertEqual(m.surface.height, 160)
+            m.assertEqual(m.panelMask.maskUri, GetTheme().components.menu.collapsedMaskUri)
+            m.assertEqual(m.panelMask.maskSize[0], 80)
+            m.assertEqual(m.panelMask.maskSize[1], 160)
+
+            appConfig.menu = [
+                { label: "One", type: "media", contentId: "one" }
+                { label: "Two", type: "media", contentId: "two" }
+                { label: "Three", type: "media", contentId: "three" }
+                { label: "Four", type: "media", contentId: "four" }
+                { label: "Five", type: "media", contentId: "five" }
+                { label: "Six", type: "media", contentId: "six" }
+            ]
+            m.top.callFunc("configureMenu", appConfig)
+            m.assertEqual(m.top.height, 520)
+            m.assertEqual(m.surface.height, 520)
+            m.assertEqual(m.panelMask.maskUri, GetTheme().components.menu.collapsedMaskUri)
+            m.top.expanded = true
+            m.assertEqual(m.top.width, 260)
+            m.assertEqual(m.surface.width, 260)
+            m.assertEqual(m.panelMask.maskUri, GetTheme().components.menu.expandedMaskUri)
+            m.global.nodeEffectsEnabled = animationsEnabled
+        end function
+
+        @it("scrolls focused rows in both directions without changing position on collapse")
+        function scrollsFocusedRows()
+            appConfig = {
+                content: []
+                menu: [
+                    { label: "One", type: "media", contentId: "one" }
+                    { label: "Two", type: "media", contentId: "two" }
+                    { label: "Three", type: "media", contentId: "three" }
+                    { label: "Four", type: "media", contentId: "four" }
+                    { label: "Five", type: "media", contentId: "five" }
+                    { label: "Six", type: "media", contentId: "six" }
+                    { label: "Seven", type: "media", contentId: "seven" }
+                ]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            m.top.callFunc("focusMenu")
+            for index = 1 to 7
+                m.top.callFunc("handleMenuKey", "down", true)
+                m.assertTrue(m.rows[index].row.visible)
+            end for
+            m.assertEqual(m.firstVisibleIndex, 2)
+            m.assertTrue(m.scrollUp.visible)
+            m.assertFalse(m.scrollDown.visible)
+            m.assertFalse(m.rows[1].row.visible)
+
+            m.top.expanded = false
+            m.assertEqual(m.firstVisibleIndex, 2)
+            m.assertEqual(m.top.focusedIndex, 7)
+            m.assertEqual(m.top.height, 520)
+            m.assertTrue(m.rows[7].row.visible)
+            for index = 6 to 0 step -1
+                m.top.callFunc("handleMenuKey", "up", true)
+                m.assertTrue(m.rows[index].row.visible)
+            end for
+            m.assertEqual(m.firstVisibleIndex, 0)
+            m.assertFalse(m.scrollUp.visible)
+            m.assertTrue(m.scrollDown.visible)
+            m.top.expanded = true
+            m.assertEqual(m.top.focusedIndex, 0)
+            m.assertEqual(m.firstVisibleIndex, 0)
+
+            m.top.focusedIndex = 7
+            appConfig.menu = [{ label: "One", type: "media", contentId: "one" }]
+            m.top.callFunc("configureMenu", appConfig)
+            m.assertEqual(m.top.height, 160)
+            m.assertEqual(m.firstVisibleIndex, 0)
+            m.assertFalse(m.scrollUp.visible)
+            m.assertFalse(m.scrollDown.visible)
+            m.assertTrue(m.rows[0].row.visible)
         end function
 
         @it("routes API menu entries through the destination screen")
@@ -162,6 +283,7 @@ namespace tests.components
             event = m.top.callFunc("buildMenuNavigationEvent", 1)
             m.assertEqual(event.type, "navigate")
             m.assertEqual(event.route, "menuDestination")
+            m.assertTrue(event.params.focusContent)
             m.assertEqual(event.params.menuRoute, "api-menu-1")
             m.assertEqual(event.params.title, "Films")
             m.assertEqual(event.params.menuItem.contentId, "films-id")
@@ -234,15 +356,24 @@ namespace tests.components
             colors = GetTheme().colors
             textColor = ThemeColor(colors[menuTheme.selectedText])
 
-            m.assertEqual(m.rows[0].row.getChildCount(), 3)
+            m.assertEqual(m.rows[0].row.getChildCount(), 4)
             m.assertEqual(m.rows[0].label.color, textColor)
             m.assertEqual(m.rows[0].icon.uri, "pkg:/assets/images/movie_focus_icon.png")
-            m.assertEqual(m.rows[0].icon.width, 24)
-            m.assertEqual(m.rows[0].icon.height, 24)
+            m.assertEqual(m.rows[0].icon.width, 32)
+            m.assertEqual(m.rows[0].icon.height, 32)
             m.assertEqual(m.rows[0].icon.translation[0], 0)
-            m.assertEqual(m.rows[0].icon.translation[1], 4)
+            m.assertEqual(m.rows[0].icon.translation[1], 0)
             m.assertEqual(m.rows[0].icon.blendColor, ThemeColor(colors[menuTheme.selectedText]))
             m.assertEqual(m.rows[0].icon.opacity, 1)
+            m.assertTrue(m.rows[0].row.getChild(0).isSameNode(m.rows[0].iconBackground))
+            m.assertEqual(m.rows[0].iconBackground.uri, "pkg:/assets/images/background_focus_icon.png")
+            m.assertTrue(m.rows[0].iconBackground.visible)
+            m.assertEqual(m.rows[0].iconBackground.blendColor, textColor)
+            m.assertEqual(m.rows[0].iconBackground.opacity, 1)
+            m.assertEqual(m.rows[0].iconBackground.width, 80)
+            m.assertEqual(m.rows[0].iconBackground.height, 80)
+            m.assertEqual(m.rows[0].iconBackground.translation[0], -24)
+            m.assertEqual(m.rows[0].iconBackground.translation[1], -24)
         end function
 
         @it("keeps the selected route untinted while focusing other menu items")
@@ -265,26 +396,43 @@ namespace tests.components
             normalColor = ThemeColor(colors[menuTheme.text])
 
             m.assertEqual(m.rows[0].icon.uri, "pkg:/assets/images/movie_focus_icon.png")
-            m.assertEqual(m.rows[0].icon.width, 24)
-            m.assertEqual(m.rows[0].icon.height, 24)
-            m.assertEqual(m.rows[0].icon.translation[1], 4)
+            m.assertEqual(m.rows[0].icon.width, 32)
+            m.assertEqual(m.rows[0].icon.height, 32)
+            m.assertEqual(m.rows[0].icon.translation[1], 0)
             m.assertEqual(m.rows[0].icon.blendColor, &hFFFFFFFF)
+            m.assertTrue(m.rows[0].iconBackground.visible)
+            m.assertEqual(m.rows[0].iconBackground.blendColor, &hFFFFFFFF)
             m.assertEqual(m.rows[1].icon.uri, "pkg:/assets/images/webSeries_icon.png")
             m.assertEqual(m.rows[1].icon.blendColor, normalColor)
+            m.assertFalse(m.rows[1].iconBackground.visible)
 
             m.top.callFunc("focusMenu")
             m.assertEqual(m.rows[0].icon.blendColor, &hFFFFFFFF)
             m.assertEqual(m.rows[1].icon.uri, "pkg:/assets/images/webSeries_focus_icon.png")
             m.assertEqual(m.rows[1].icon.blendColor, ThemeColor(colors[menuTheme.selectedText]))
+            m.assertTrue(m.rows[1].iconBackground.visible)
+            m.assertEqual(m.rows[1].iconBackground.blendColor, ThemeColor(colors[menuTheme.selectedText]))
             m.assertEqual(m.rows[2].icon.uri, "pkg:/assets/images/webSeries_icon.png")
-            m.assertEqual(m.rows[2].icon.width, 24)
+            m.assertEqual(m.rows[2].icon.width, 32)
             m.assertEqual(m.rows[2].icon.blendColor, normalColor)
+            m.assertFalse(m.rows[2].iconBackground.visible)
 
             m.top.focusedIndex = 0
-            m.assertEqual(m.rows[0].icon.blendColor, &hFFFFFFFF)
+            m.assertEqual(m.rows[0].icon.blendColor, ThemeColor(colors[menuTheme.selectedText]))
+            m.assertEqual(m.rows[0].iconBackground.blendColor, ThemeColor(colors[menuTheme.selectedText]))
+            m.assertFalse(m.rows[1].iconBackground.visible)
 
-            m.top.callFunc("focusMenu")
+            m.top.setFocus(false)
+            m.top.callFunc("refreshFocusState")
+            m.assertEqual(m.rows[0].icon.uri, "pkg:/assets/images/movie_focus_icon.png")
             m.assertEqual(m.rows[0].icon.blendColor, &hFFFFFFFF)
+            m.assertTrue(m.rows[0].iconBackground.visible)
+            m.assertEqual(m.rows[0].iconBackground.blendColor, &hFFFFFFFF)
+
+            m.top.expanded = false
+            m.assertEqual(m.rows[0].iconBackground.translation[0], m.rows[0].icon.translation[0] - 24)
+            m.assertEqual(m.rows[0].iconBackground.translation[1], m.rows[0].icon.translation[1] - 24)
+            m.assertEqual(m.rows[0].row.translation[0], 24)
         end function
 
         @it("navigates media menu entries using their content IDs")

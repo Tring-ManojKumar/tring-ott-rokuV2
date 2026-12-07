@@ -6,6 +6,7 @@ import "pkg:/source/navigation/AppNavigationConfig.bs"
 import "pkg:/data/diagnostics/RegistryDiagnostic.bs"
 import "pkg:/source/rokuCore/GlobalConfigurationManager.bs"
 import "pkg:/source/rokuCore/ConfigurationProvider.bs"
+import "pkg:/source/rokuCore/theme/ThemeProvider.bs"
 import "pkg:/source/rokuCore/LocalizationProvider.bs"
 import "pkg:/domain/usecases/ResolveOnboardingUseCase.bs"
 import "pkg:/data/repositories/StartupStateRepositoryImpl.bs"
@@ -26,6 +27,7 @@ sub init()
     m.registryDiagnostic = m.top.findNode("registryDiagnostic")
     m.readinessObservedScreen = invalid
     m.theme = GetTheme()
+    m.global.observeField("themeRevision", "onThemeRevisionChanged")
     globalNode = GetGlobalAA()
     globalNode.flags = RokuCore.GetMarketFlags()
     RokuCore.InitializeLocalization(globalNode)
@@ -71,6 +73,9 @@ sub onConfigurationStateChanged(event as object)
             showConfigurationFailure("Application configuration could not be initialized. Press OK to retry.")
             return
         end if
+        initializeRemoteTheme(globalNode)
+        m.theme = GetTheme()
+        applyTheme()
         beginPostConfigurationFlow()
     else if state = "ERROR" or state = "OFFLINE"
         message = m.configurationTask.errorMessage
@@ -498,6 +503,23 @@ sub focusHomeMenuAfterBack()
     menuBar.selectedRoute = AppRoutes.HOME
     menuBar.focusedIndex = 0
     menuBar.callFunc("focusMenu")
+end sub
+
+sub initializeRemoteTheme(globalNode as dynamic)
+    if globalNode = invalid then return
+    resolved = globalNode.resolvedConfig
+    remote = invalid
+    if resolved <> invalid
+        remote = resolved.remote
+    end if
+    if not RokuCore.InitializeThemeFromRemoteConfig(globalNode, remote, GetTheme())
+        AppLogError("RootScene", "Could not initialize remote theme; retaining compiled market colors")
+    end if
+end sub
+
+sub onThemeRevisionChanged()
+    m.theme = GetTheme()
+    applyTheme()
 end sub
 
 sub applyTheme()

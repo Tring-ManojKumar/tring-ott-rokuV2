@@ -10,6 +10,14 @@ namespace RokuCore
             remoteConfig: {}
             appConfig: {}
             resolvedConfig: {}
+            themeRevision: 0
+            color: {}
+            defaultThemeColors: {}
+            contrastThemeColors: {}
+            featureFlags: {}
+            colorContrastEnabled: false
+            remoteThemePaletteAvailable: false
+            remoteThemeOverrideActive: false
             environment: ""
             buildVersion: GetAppBuildVersion()
             isConfigurationReady: false

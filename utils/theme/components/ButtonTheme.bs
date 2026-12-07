@@ -32,6 +32,9 @@ function GetButtonTheme(theme as object, variant as string, state as string) as 
         border: colors[borderName],
         borderWidth: 0
     }
+    if (state = "focused" or state = "pressed") and colors.buttonText <> invalid
+        result.text = colors.buttonText
+    end if
     if stateStyle <> invalid and stateStyle.borderWidth <> invalid then result.borderWidth = stateStyle.borderWidth
     if variant = "outlined" and stateStyle = invalid then result.borderWidth = theme.borders.thin
     if variant = "text" and state = "normal" then result.background = 0

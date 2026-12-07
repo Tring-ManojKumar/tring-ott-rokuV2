@@ -1,0 +1,46 @@
+import "pkg:/source/rokuCore/theme/ThemeProvider.bs"
+
+namespace tests.rokuCore
+    @suite("Theme provider remote palette")
+    class ThemeProviderTests extends rooibos.BaseTestSuite
+        @describe("Legacy palette mapping")
+        @it("maps remote palette colors onto the V2 token roles")
+        function mapsLegacyPaletteToTokens()
+            palette = {
+                primary: "#112233"
+                background: "#010203"
+                neutral_white: "#FFFFFF"
+                neutral_black: "#000000"
+                neutral_500: "#CCCCCC"
+                neutral_800: "#333333"
+                neutral_900: "#222222"
+                button_text: "#EEEEEE"
+            }
+            mapped = RokuCore.MapLegacyThemePaletteToTokens(palette)
+            m.assertEqual(mapped.accent, "#112233")
+            m.assertEqual(mapped.focus, "#112233")
+            m.assertEqual(mapped.background, "#010203")
+            m.assertEqual(mapped.textPrimary, "#FFFFFF")
+            m.assertEqual(mapped.textBlack, "#000000")
+            m.assertEqual(mapped.textSecondary, "#CCCCCC")
+            m.assertEqual(mapped.surface, "#333333")
+            m.assertEqual(mapped.buttonText, "#EEEEEE")
+        end function
+
+        @describe("Palette validation")
+        @it("requires the same essential colors as the V1 remote palette")
+        function rejectsIncompletePalette()
+            m.assertTrue(RokuCore.IsValidThemePalette(RokuCore.GetDefaultLegacyThemePalette()))
+            m.assertFalse(RokuCore.IsValidThemePalette({ primary: "#FFFFFF" }))
+        end function
+
+        @describe("Contrast availability")
+        @it("requires both the feature flag and a complete contrast palette")
+        function gatesContrastPalette()
+            palette = RokuCore.GetDefaultLegacyThemePalette()
+            m.assertTrue(RokuCore.IsContrastThemeAvailable({ settings: { is_contrast_theme_enabled: true } }, palette))
+            m.assertFalse(RokuCore.IsContrastThemeAvailable({ settings: { is_contrast_theme_enabled: false } }, palette))
+            m.assertFalse(RokuCore.IsContrastThemeAvailable({ settings: { is_contrast_theme_enabled: true } }, {}))
+        end function
+    end class
+end namespace

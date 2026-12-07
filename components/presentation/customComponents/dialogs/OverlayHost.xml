@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<component name="OverlayHost" extends="Group">
+    <interface>
+        <field id="result" type="assocarray" alwaysNotify="true" />
+        <function name="showOverlay" />
+        <function name="dismissOverlay" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/rokuCore/focus/FocusManager.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/logging/Logger.bs" />
+    <script type="text/brightscript" uri="OverlayHost.bs" />
+</component>

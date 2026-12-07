@@ -65,6 +65,7 @@
     cornerRadius="36" borderWidth="0" focusedBorderWidth="0" fontSize="24"
     iconUri="pkg:/assets/images/right_chevron.png" iconWidth="24" iconHeight="24" iconGap="8" iconPosition="right" />
     <ErrorStatePanel id="mediaErrorPanel" visible="false" />
+    <OnboardingViewModel id="viewModel" />
 </children>
     <script type="text/brightscript" uri="OnboardingScreen.bs" />
 </component>

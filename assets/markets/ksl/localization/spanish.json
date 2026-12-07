@@ -244,6 +244,10 @@
         "GEO_BLOCK_ERROR" : "Este contenido no está disponible en tu país.",
         "DRM_ERROR": "Este contenido no está disponible debido a restricciones de derechos de autor."
     },
+    "SUBSCRIPTION_DIALOGS": {
+        "REQUIRED": { "TITLE": "Se requiere una suscripción", "MESSAGE": "Se requiere una suscripción para ver este contenido.", "OK": "Aceptar" },
+        "CANCEL": { "TITLE": "¿Cancelar suscripción?", "MESSAGE": "¿Seguro que quieres cancelar tu suscripción?", "KEEP": "Mantener suscripción", "CONFIRM": "Cancelar suscripción" }
+    },
     "ACCOUNT_DIALOGS": {
         "SIGN_OUT_CONFIRMATION": {
             "TITLE": "¿Cerrar sesión?",

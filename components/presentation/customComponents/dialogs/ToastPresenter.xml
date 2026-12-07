@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<component name="ToastPresenter" extends="Group">
+    <interface>
+        <field id="data" type="assocarray" alwaysNotify="true" onChange="showToast" />
+    </interface>
+    <children>
+        <Rectangle id="surface" translation="[560, 900]" width="800" height="90" />
+        <Label id="message" translation="[590, 910]" width="740" height="70" horizAlign="center" vertAlign="center" wrap="true" />
+        <Timer id="timer" duration="3" repeat="false" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/utils/theme/GeneratedTheme.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Theme.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Colors.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Typography.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Effects.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/logging/Logger.bs" />
+    <script type="text/brightscript" uri="ToastPresenter.bs" />
+</component>

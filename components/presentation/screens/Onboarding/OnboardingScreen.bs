@@ -2,7 +2,6 @@ import "pkg:/source/navigation/NavigationEvents.bs"
 import "pkg:/source/navigation/AppRoutes.bs"
 import "pkg:/source/rokuCore/LocalizationProvider.bs"
 import "pkg:/source/rokuCore/GlobalConfigurationManager.bs"
-import "pkg:/data/repositories/StartupStateRepositoryImpl.bs"
 
 namespace OnboardingMode
     ' TEMPORARY: revert to false to restore the existing auth-check route after onboarding.
@@ -17,6 +16,7 @@ sub init()
     m.subtitle = m.top.findNode("screenSubtitle")
     m.getStartedButton = m.top.findNode("getStartedButton")
     m.mediaErrorPanel = m.top.findNode("mediaErrorPanel")
+    m.viewModel = m.top.findNode("viewModel")
     m.featureTitles = [
         m.top.findNode("featureTitle1")
         m.top.findNode("featureTitle2")
@@ -61,6 +61,7 @@ sub init()
     m.image.observeField("loadStatus", "onImageLoadStatusChanged")
     m.mediaErrorPanel.observeField("retryRequested", "onMediaRetryRequested")
     m.mediaErrorPanel.observeField("secondaryRequested", "onMediaContinueRequested")
+    m.viewModel.observeField("completionRequested", "onCompletionRequested")
     if m.top.navigationParams <> invalid then applyNavigationParams(m.top.navigationParams)
 end sub
 
@@ -83,6 +84,8 @@ sub applyNavigationParams(params as dynamic)
     m.getStartedButton.localizationStrings = m.localizationStrings
     m.completionStarted = false
     m.completionTelemetrySent = false
+    m.viewModel.configId = m.configId
+    m.viewModel.completionRequested = false
     renderOnboarding()
     m.top.isReady = m.slides.Count() > 0 or stringValue(m.media.uri) <> ""
 end sub
@@ -242,9 +245,13 @@ sub completeOnboarding()
     m.completionStarted = true
     m.getStartedButton.enabled = false
     m.video.control = "stop"
+    m.viewModel.callFunc("complete")
+end sub
+
+sub onCompletionRequested(event as object)
+    if not event.getData() then return
     emitCompletionTelemetry()
-    repository = new DataLayer.StartupStateRepositoryImpl()
-    if not repository.markOnboardingCompleted(m.configId)
+    if not m.viewModel.completionSucceeded
         AppLogWarn("OnboardingScreen", "V1-compatible seen marker could not be saved; continuing with the guest landing flow")
     end if
     navigateAfterCompletion()
@@ -331,6 +338,7 @@ sub onCleanupRequested(event as object)
     m.mediaErrorPanel.unobserveField("secondaryRequested")
     if m.globalNode <> invalid then m.globalNode.unobserveField("localeCode")
     m.video.unobserveField("state")
+    m.viewModel.unobserveField("completionRequested")
     m.video.control = "stop"
 end sub
 

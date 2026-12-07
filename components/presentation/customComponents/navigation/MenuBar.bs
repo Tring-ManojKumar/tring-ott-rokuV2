@@ -121,7 +121,6 @@ function buildMenuItems(appConfig as dynamic) as object
             playlistId: features.searchPlaylist
         })
     end if
-
     hasSwitchAccounts = false
     for each item in items
         if item.kind = "switchAccounts" then hasSwitchAccounts = true

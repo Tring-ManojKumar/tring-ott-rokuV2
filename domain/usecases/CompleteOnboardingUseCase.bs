@@ -1,0 +1,16 @@
+import "pkg:/domain/repositories/StartupStateRepository.bs"
+
+namespace Domain
+    class CompleteOnboardingUseCase
+        private repository as object
+
+        function new(repository as object)
+            m.repository = repository
+        end function
+
+        function execute(configId as string) as boolean
+            if configId = "" then return false
+            return m.repository.markOnboardingCompleted(configId)
+        end function
+    end class
+end namespace

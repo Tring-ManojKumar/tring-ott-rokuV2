@@ -1,0 +1,25 @@
+namespace tests.components
+    @SGNode("SubscriptionDialog")
+    @suite("Subscription dialog")
+    class SubscriptionDialogTests extends rooibos.BaseTestSuite
+        @describe("localized actions")
+        @it("uses the safe action first and emits confirmation separately")
+        function cancellationActions()
+            m.global.strings = { SUBSCRIPTION_DIALOGS: { CANCEL: {
+                TITLE: "Cancelar suscripcion?"
+                MESSAGE: "Quieres cancelar?"
+                KEEP: "Mantener"
+                CONFIRM: "Cancelar suscripcion"
+            } } }
+            m.top.kind = "cancel"
+            m.assertEqual(m.top.title, "Cancelar suscripcion?")
+            m.assertEqual(m.top.primaryText, "Mantener")
+            m.assertEqual(m.top.secondaryText, "Cancelar suscripcion")
+            m.top.visible = true
+            m.top.findNode("secondaryButton").activated = { text: "Cancelar suscripcion" }
+            m.assertEqual(m.top.action, "secondary")
+            m.top.kind = "required"
+            m.assertEqual(m.top.secondaryText, "")
+        end function
+    end class
+end namespace

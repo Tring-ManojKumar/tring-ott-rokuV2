@@ -5,6 +5,10 @@
     <interface>
         <field id="navigationEvent" type="assocarray" alwaysNotify="true" onChange="onNavigationEventChanged" />
         <field id="analyticsEvent" type="assocarray" alwaysNotify="true" onChange="onAnalyticsEventChanged" />
+        <field id="setToastData" type="assocarray" alwaysNotify="true" onChange="onToastDataChanged" />
+        <field id="overlayResult" type="assocarray" alwaysNotify="true" />
+        <function name="showOverlay" />
+        <function name="dismissOverlay" />
     </interface>
 
     <script type="text/brightscript" uri="../../utils/theme/GeneratedTheme.bs" />
@@ -39,6 +43,8 @@
             visible="false"
         /> -->
         <SplashScreen id="splashScreen" />
+        <OverlayHost id="overlayHost" />
+        <ToastPresenter id="toastPresenter" />
         <Timer id="splashMinimumTimer" duration="5.0" repeat="false" />
         <ConfigurationInitializerTask id="configurationTask" />
         <AppConfigFetchTask id="homeConfigurationTask" />

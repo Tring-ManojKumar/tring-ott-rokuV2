@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<component name="OnboardingViewModel" extends="Node">
+    <interface>
+        <field id="configId" type="string" value="" />
+        <field id="completionRequested" type="boolean" value="false" alwaysNotify="true" />
+        <field id="completionSucceeded" type="boolean" value="false" alwaysNotify="true" />
+        <function name="complete" />
+    </interface>
+    <script type="text/brightscript" uri="OnboardingViewModel.bs" />
+</component>

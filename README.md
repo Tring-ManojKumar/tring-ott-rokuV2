@@ -29,6 +29,24 @@ flow can log `AppLogDebug("PlaylistApi", "GET /playlist started")` and
 
 ## Reusable SceneGraph UI components
 
+`RootScene` hosts one off-stack modal at a time. Call its `showOverlay`
+function with an unattached dialog node exposing `action` and
+`focusInitialAction`, and the active screen as the focus root. Observe
+`overlayResult` for `{ overlay, action }`. Dismissal restores the previously
+focused node when it remains valid, or requests the screen's initial focus.
+Navigation dismisses an active modal without restoring focus to the old screen.
+The host rejects overlapping dialogs.
+
+Set `RootScene.setToastData` to `{ message: "..." }` for a non-focusable,
+three-second toast. New messages replace the current toast and restart its
+timer; Back does not dismiss it. Supply localized text at the call site.
+`SubscriptionDialog` provides a localized subscription-required popup
+(`kind="required"`) and cancellation confirmation (`kind="cancel"`). For
+cancellation, `primary` keeps the subscription, `secondary` requests
+confirmation, and `back` dismisses it; the caller owns any backend action.
+Both are available in the debug Settings previews. Subscription prompts,
+cancellation and account deletion are not connected to product/backend flows.
+
 The reusable `AppButton`, `AppLabel`, and `AppCard` components live under
 `components/presentation/customComponents/`. Theme tokens are part of each
 market's existing `theme` config; common spacing, corner radii, border widths,

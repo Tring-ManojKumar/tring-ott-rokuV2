@@ -1,0 +1,33 @@
+sub init()
+    m.surface = m.top.findNode("surface")
+    m.message = m.top.findNode("message")
+    m.timer = m.top.findNode("timer")
+    m.timer.observeField("fire", "onTimerFire")
+    m.top.visible = false
+    theme = GetTheme()
+    m.surface.color = ThemeColor(theme.colors.surface)
+    m.message.color = ThemeColor(theme.colors.textPrimary)
+    m.message.font = CreateThemeFont(theme.typography.fonts.regular, theme.typography.sizes.body)
+    ApplyNodeEffect(m.surface, 12, 0, m.surface.color, invalid, invalid, "none", 0)
+end sub
+
+sub showToast()
+    data = m.top.data
+    if data = invalid
+        AppLogWarn("ToastPresenter", "Toast requires a non-empty message")
+        return
+    end if
+    messageType = LCase(type(data.message))
+    if (messageType <> "string" and messageType <> "rostring") or data.message.Trim() = ""
+        AppLogWarn("ToastPresenter", "Toast requires a non-empty message")
+        return
+    end if
+    m.timer.control = "stop"
+    m.message.text = data.message
+    m.top.visible = true
+    m.timer.control = "start"
+end sub
+
+sub onTimerFire()
+    m.top.visible = false
+end sub

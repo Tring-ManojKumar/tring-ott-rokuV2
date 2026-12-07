@@ -14,6 +14,9 @@ sub init()
     AppLogInfo("RootScene", "Initialization started")
     m.sceneBackground = m.top.findNode("sceneBackground")
     m.navigationHost = m.top.findNode("navigationHost")
+    m.overlayHost = m.top.findNode("overlayHost")
+    m.toastPresenter = m.top.findNode("toastPresenter")
+    m.overlayHost.observeField("result", "onOverlayResult")
     m.splashScreen = m.top.findNode("splashScreen")
     m.configurationTask = m.top.findNode("configurationTask")
     m.splashMinimumTimer = m.top.findNode("splashMinimumTimer")
@@ -391,6 +394,7 @@ sub onNavigationEventChanged(event as object)
     handled = m.framework.handleEvent(event.getData())
     if not handled then AppLogError("RootScene", "Navigation event was rejected: " + m.framework.getLastError())
     if handled
+        m.overlayHost.callFunc("dismissOverlay", false)
         observeActiveScreenReadiness()
         currentRoute = m.framework.getCurrentRoute()
         if currentRoute <> invalid and currentRoute.route = AppRoutes.AUTH_CHECK
@@ -408,6 +412,22 @@ sub onNavigationEventChanged(event as object)
             end if
         end if
     end if
+end sub
+
+function showOverlay(overlay as object, focusRoot as object) as boolean
+    return m.overlayHost.callFunc("showOverlay", overlay, focusRoot)
+end function
+
+function dismissOverlay(restoreFocus = true as boolean) as boolean
+    return m.overlayHost.callFunc("dismissOverlay", restoreFocus)
+end function
+
+sub onOverlayResult(event as object)
+    m.top.overlayResult = event.getData()
+end sub
+
+sub onToastDataChanged(event as object)
+    m.toastPresenter.data = event.getData()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean

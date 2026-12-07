@@ -17,13 +17,14 @@ sub init()
     m.dialogPreviewIndex = -1
     m.logoutIndex = -1
     m.logoutTask = m.top.findNode("logoutTask")
-    m.dialog = m.top.findNode("accountDialog")
-    m.baseAlert = m.top.findNode("baseAlertPreview")
-    m.basePopUp = m.top.findNode("basePopUpPreview")
+    m.dialog = CreateObject("roSGNode", "AccountDialog")
+    m.baseAlert = CreateObject("roSGNode", "BaseAlert")
+    m.basePopUp = CreateObject("roSGNode", "BasePopUp")
+    m.subscriptionDialog = CreateObject("roSGNode", "SubscriptionDialog")
+    m.activeOverlay = invalid
+    m.overlayScene = invalid
+    m.logoutInProgress = false
     m.logoutTask.observeField("requestState", "onLogoutStateChanged")
-    m.dialog.observeField("action", "onAccountDialogAction")
-    m.baseAlert.observeField("action", "onBasePreviewAction")
-    m.basePopUp.observeField("action", "onBasePreviewAction")
     m.viewModel.observeField("selectedLanguageCode", "onSelectedLanguageChanged")
     m.list.observeField("itemSelected", "onItemSelected")
     if m.top.navigationParams <> invalid then initializeSettings(m.top.navigationParams)
@@ -32,22 +33,34 @@ end sub
 sub onLogoutStateChanged(event as object)
     state = event.getData()
     if state = "SUCCESS"
+        m.logoutInProgress = false
         m.dialog.kind = "signOutSuccess"
-        m.dialog.visible = true
-        m.dialog.callFunc("focusInitialAction")
+        m.dialog.previewMode = false
+        showManagedOverlay(m.dialog)
     else if state = "ERROR"
+        m.logoutInProgress = false
         m.details.text = m.logoutTask.errorMessage
+        scene = m.top.getScene()
+        if scene <> invalid and scene.hasField("setToastData") and m.logoutTask.errorMessage <> ""
+            scene.setToastData = { message: m.logoutTask.errorMessage }
+        end if
     end if
 end sub
 
-sub onAccountDialogAction(event as object)
-    action = event.getData()
+sub onOverlayResult(event as object)
+    result = event.getData()
+    if result = invalid or result.overlay = invalid or m.activeOverlay = invalid then return
+    if not result.overlay.isSameNode(m.activeOverlay) then return
+    m.activeOverlay = invalid
+    if not result.overlay.isSameNode(m.dialog) then return
+    action = result.action
     if action = "cancel"
-        m.list.setFocus(true)
+        return
     else if action = "previewClosed"
-        m.list.setFocus(true)
+        return
     else if action = "confirm" and m.dialog.kind = "signOutConfirmation"
         m.details.text = RokuCore.GetLocalizedString(GetGlobalAA(), ["ACCOUNT_DIALOGS", "SIGNING_OUT", "STATUS"], "Signing out...")
+        m.logoutInProgress = true
         m.logoutTask.control = "RUN"
     else if action = "goToSignIn"
         scene = m.top.getScene()
@@ -58,12 +71,6 @@ sub onAccountDialogAction(event as object)
     end if
 end sub
 
-sub onBasePreviewAction(event as object)
-    m.baseAlert.visible = false
-    m.basePopUp.visible = false
-    m.list.setFocus(true)
-end sub
-
 sub onFrameworkCleanupRequested(event as object)
     if not event.getData() then return
     if m.cleanedUp then return
@@ -71,9 +78,10 @@ sub onFrameworkCleanupRequested(event as object)
     if m.viewModel <> invalid then m.viewModel.unobserveField("selectedLanguageCode")
     if m.list <> invalid then m.list.unobserveField("itemSelected")
     if m.logoutTask <> invalid then m.logoutTask.unobserveField("requestState")
-    if m.dialog <> invalid then m.dialog.unobserveField("action")
-    if m.baseAlert <> invalid then m.baseAlert.unobserveField("action")
-    if m.basePopUp <> invalid then m.basePopUp.unobserveField("action")
+    if m.overlayScene <> invalid
+        if m.activeOverlay <> invalid and m.activeOverlay.getParent() <> invalid then m.overlayScene.callFunc("dismissOverlay", false)
+        m.overlayScene.unobserveField("overlayResult")
+    end if
     if m.top <> invalid then m.top.unobserveField("navigationParams")
 end sub
 
@@ -100,23 +108,9 @@ sub initializeSettings(params as dynamic)
 end sub
 
 function setInitialFocus() as boolean
-    if m.baseAlert.visible then return m.baseAlert.callFunc("focusInitialAction")
-    if m.basePopUp.visible then return m.basePopUp.callFunc("focusInitialAction")
-    if m.dialog <> invalid and m.dialog.visible
-        return m.dialog.callFunc("focusInitialAction")
-    end if
     if m.list = invalid then return false
     m.list.setFocus(true)
     return m.list.hasFocus()
-end function
-
-function onKeyEvent(key as string, press as boolean) as boolean
-    if m.baseAlert.visible then return m.baseAlert.callFunc("onKeyEvent", key, press)
-    if m.basePopUp.visible then return m.basePopUp.callFunc("onKeyEvent", key, press)
-    if m.dialog <> invalid and m.dialog.visible
-        return m.dialog.callFunc("onKeyEvent", key, press)
-    end if
-    return false
 end function
 
 sub onSelectedLanguageChanged(event as object)
@@ -137,11 +131,11 @@ sub showMainSettings()
     if selectedName <> "" then languageLabel = languageLabel + " - " + selectedName
     addSettingItem(items, languageLabel)
     addSettingItem(items, "Display")
-#if isDebugBuild
+' #if isDebugBuild
     m.dialogPreviewIndex = items.getChildCount()
     previewLabel = RokuCore.GetLocalizedString(GetGlobalAA(), ["ACCOUNT_DIALOGS", "PREVIEW", "MENU_ITEM"], "Dialog previews")
     addSettingItem(items, previewLabel)
-#end if
+' #end if
     if RokuCore.GetRuntimeAccessToken(GetGlobalAA()) <> ""
         m.logoutIndex = items.getChildCount()
         addSettingItem(items, "Log Out")
@@ -191,6 +185,7 @@ end sub
 sub onItemSelected(event as object)
     index = event.getData()
     if index = invalid or index < 0 then return
+    if m.logoutInProgress then return
 
     if m.isChoosingDialogPreview
         modes = getDialogPreviewModes()
@@ -199,6 +194,12 @@ sub onItemSelected(event as object)
             return
         end if
         mode = modes[index]
+        if mode.kind = "subscriptionRequired" or mode.kind = "subscriptionCancel"
+            m.subscriptionDialog.kind = "required"
+            if mode.kind = "subscriptionCancel" then m.subscriptionDialog.kind = "cancel"
+            showManagedOverlay(m.subscriptionDialog)
+            return
+        end if
         if mode.kind = "baseAlert" or mode.kind = "basePopUp"
             showBasePreview(mode.kind)
             return
@@ -206,8 +207,7 @@ sub onItemSelected(event as object)
         m.dialog.kind = mode.kind
         m.dialog.entityName = mode.entityName
         m.dialog.previewMode = true
-        m.dialog.visible = true
-        m.dialog.callFunc("focusInitialAction")
+        showManagedOverlay(m.dialog)
         return
     end if
 
@@ -245,8 +245,8 @@ sub onItemSelected(event as object)
         showDialogPreviews()
     else if m.logoutIndex >= 0 and index = m.logoutIndex
         m.dialog.kind = "signOutConfirmation"
-        m.dialog.visible = true
-        m.dialog.callFunc("focusInitialAction")
+        m.dialog.previewMode = false
+        showManagedOverlay(m.dialog)
     end if
 end sub
 
@@ -261,8 +261,24 @@ sub showBasePreview(kind as string)
     if kind = "basePopUp"
         preview.secondaryText = RokuCore.GetLocalizedString(globalNode, ["ACCOUNT_DIALOGS", "PREVIEW", "BASE_SECONDARY"], "Cancel")
     end if
-    preview.visible = true
-    preview.callFunc("focusInitialAction")
+    showManagedOverlay(preview)
+end sub
+
+sub showManagedOverlay(overlay as object)
+    scene = m.top.getScene()
+    if scene = invalid or not scene.hasField("overlayResult")
+        m.details.text = "The dialog could not be displayed."
+        return
+    end if
+    if m.overlayScene = invalid
+        m.overlayScene = scene
+        scene.observeField("overlayResult", "onOverlayResult")
+    end if
+    if scene.callFunc("showOverlay", overlay, m.top)
+        m.activeOverlay = overlay
+    else
+        m.details.text = "The dialog could not be displayed."
+    end if
 end sub
 
 function getDialogPreviewModes() as object
@@ -276,6 +292,16 @@ function getDialogPreviewModes() as object
             kind: "basePopUp"
             labelKey: "BASE_POPUP"
             fallbackLabel: "Base popup"
+        }
+        {
+            kind: "subscriptionRequired"
+            labelKey: "SUBSCRIPTION_REQUIRED"
+            fallbackLabel: "Subscription required"
+        }
+        {
+            kind: "subscriptionCancel"
+            labelKey: "SUBSCRIPTION_CANCEL"
+            fallbackLabel: "Cancel subscription"
         }
         {
             kind: "signOutConfirmation"

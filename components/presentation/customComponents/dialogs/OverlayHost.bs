@@ -1,0 +1,64 @@
+sub init()
+    m.activeOverlay = invalid
+    m.focusRoot = invalid
+    m.previousFocus = invalid
+    m.focusManager = new RokuCore.FocusManager()
+end sub
+
+function showOverlay(overlay as dynamic, focusRoot as dynamic) as boolean
+    if m.activeOverlay <> invalid
+        AppLogWarn("OverlayHost", "An overlay is already active")
+        return false
+    end if
+    if overlay = invalid or type(overlay) <> "roSGNode" or not overlay.hasField("action")
+        AppLogError("OverlayHost", "Overlay must be a node with an action field")
+        return false
+    end if
+    staleParent = overlay.getParent()
+    if staleParent <> invalid then staleParent.removeChild(overlay)
+    if focusRoot = invalid or type(focusRoot) <> "roSGNode"
+        AppLogError("OverlayHost", "Overlay requires an underlying focus root")
+        return false
+    end if
+    m.focusRoot = focusRoot
+    m.previousFocus = m.focusManager.getFocusedNode(focusRoot)
+    m.activeOverlay = overlay
+    overlay.observeField("action", "onOverlayAction")
+    m.top.appendChild(overlay)
+    overlay.visible = true
+    if not overlay.callFunc("focusInitialAction")
+        AppLogError("OverlayHost", "Overlay could not acquire initial focus")
+        dismissOverlay(true)
+        return false
+    end if
+    return true
+end function
+
+sub onOverlayAction(event as object)
+    overlay = event.getRoSGNode()
+    if m.activeOverlay = invalid or not m.activeOverlay.isSameNode(overlay) then return
+    action = event.getData()
+    dismissOverlay(true)
+    m.top.result = { overlay: overlay, action: action }
+end sub
+
+function dismissOverlay(restoreFocus = true as boolean) as boolean
+    if m.activeOverlay = invalid then return false
+    overlay = m.activeOverlay
+    overlay.unobserveField("action")
+    overlay.visible = false
+    m.top.removeChild(overlay)
+    m.activeOverlay = invalid
+    if restoreFocus and m.focusRoot <> invalid and m.focusRoot.getScene() <> invalid
+        if not m.focusManager.restore(m.previousFocus, m.focusRoot)
+            m.focusManager.setInitialFocus(m.focusRoot)
+        end if
+    end if
+    m.focusRoot = invalid
+    m.previousFocus = invalid
+    return true
+end function
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    return m.activeOverlay <> invalid
+end function

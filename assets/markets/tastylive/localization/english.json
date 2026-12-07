@@ -265,6 +265,10 @@
             "DESCRIPTION": "There was an error. If the problem persists, try restarting the app."
         }
     },
+    "SUBSCRIPTION_DIALOGS": {
+        "REQUIRED": { "TITLE": "Subscription required", "MESSAGE": "A subscription is required to watch this content.", "OK": "OK" },
+        "CANCEL": { "TITLE": "Cancel subscription?", "MESSAGE": "Are you sure you want to cancel your subscription?", "KEEP": "Keep subscription", "CONFIRM": "Cancel subscription" }
+    },
     "ACCOUNT_DIALOGS": {
         "SIGN_OUT_CONFIRMATION": {
             "TITLE": "Sign Out?",

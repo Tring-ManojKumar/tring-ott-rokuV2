@@ -88,7 +88,12 @@ class RokuCoreNavigationCoordinator
         if not event.doesExist("type") then return m.fail("Navigation event is missing its type")
         eventType = event.type
         if type(eventType) <> "String" and type(eventType) <> "roString" then return m.fail("Navigation event type must be a string")
-        if eventType = "back" then return m.goBack()
+        if eventType = "back"
+            result = invalid
+            if event.doesExist("result") then result = event.result
+            if not m.isValidParams(result) then return m.fail("Navigation result must be an associative array or invalid")
+            return m.goBack(result)
+        end if
         if eventType <> "navigate" and eventType <> "replace" and eventType <> "reset" then return m.fail("Unknown navigation event type")
         if not event.doesExist("route") then return m.fail("Navigation event is missing its route")
         params = invalid
@@ -132,14 +137,18 @@ class RokuCoreNavigationCoordinator
         return true
     end function
 
-    public function goBack() as boolean
+    public function goBack(result = invalid as dynamic) as boolean
         if not m.isReadyForNavigation() then return false
+        if not m.isValidParams(result) then return m.fail("Navigation result must be an associative array or invalid")
         if not m.historyIsConsistent() then return false
         if not m.manager.canGoBack() or m.screenHistory.count() < 2 then return m.fail("Navigation root cannot be popped")
         outgoing = m.screenHistory[m.screenHistory.count() - 1]
         previous = m.screenHistory[m.screenHistory.count() - 2]
         outgoingRoute = m.manager.getCurrentRoute()
         if outgoing = invalid or previous = invalid then return m.fail("Cannot go back because a history screen is invalid")
+        if result <> invalid and not previous.hasField("navigationResult")
+            return m.fail("Previous screen does not support navigation results")
+        end if
         if not m.manager.goBack() then return m.fail("Route history rejected back navigation")
         m.transitioning = true
         m.screenHistory.pop()
@@ -147,6 +156,7 @@ class RokuCoreNavigationCoordinator
         outgoing.visible = false
         previous.visible = true
         m.currentScreen = previous
+        if result <> invalid then previous.navigationResult = result
         m.removeScreen(outgoing, "back", outgoingRoute.route)
         m.publishLifecycle(previous, "resumed", "back", m.manager.getCurrentRoute().route)
         m.transitioning = false
@@ -356,18 +366,21 @@ class RokuCoreNavigationCoordinator
         if screen.hasField("isReady") and not screen.isReady then return
         target = snapshot.target
         if target <> invalid and m.isVisibleDescendant(target, screen)
-            snapshot.focusAttempted = true
             if m.focusManager.restore(target, screen)
                 snapshot.focusApplied = true
+                snapshot.focusAttempted = true
                 return
             end if
         end if
-        snapshot.focusAttempted = true
         if screen.hasField("frameworkSupportsInitialFocus") and screen.frameworkSupportsInitialFocus
             ' The consumer capability field promises the XML function contract.
-            if m.focusManager.setInitialFocus(screen) then snapshot.focusApplied = true
+            if m.focusManager.setInitialFocus(screen)
+                snapshot.focusApplied = true
+                snapshot.focusAttempted = true
+            end if
         else
             snapshot.focusApplied = true
+            snapshot.focusAttempted = true
         end if
     end sub
 

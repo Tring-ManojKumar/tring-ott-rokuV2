@@ -4,6 +4,7 @@
 
     <interface>
         <field id="navigationParams" type="assocarray" />
+        <field id="navigationResult" type="assocarray" alwaysNotify="true" />
         <field id="isReady" type="boolean" value="false" />
         <field id="frameworkSupportsInitialFocus" type="boolean" value="true" />
         <field id="frameworkLifecycleEvent" type="string" value="" />

@@ -140,7 +140,7 @@ function buildMenuItems(appConfig as dynamic) as object
         })
     end if
     ' Temporary entry for exercising the global network error panel from Home.
-    items.Push({ label: "Error", route: "debug-network-error", kind: "debugNetworkError" })
+    ' items.Push({ label: "Error", route: "debug-network-error", kind: "debugNetworkError" })
     return items
 end function
 

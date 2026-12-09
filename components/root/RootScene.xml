@@ -7,6 +7,7 @@
         <field id="analyticsEvent" type="assocarray" alwaysNotify="true" onChange="onAnalyticsEventChanged" />
         <field id="setToastData" type="assocarray" alwaysNotify="true" onChange="onToastDataChanged" />
         <field id="overlayResult" type="assocarray" alwaysNotify="true" />
+        <field id="appExit" type="boolean" value="false" alwaysNotify="true" />
         <function name="showOverlay" />
         <function name="dismissOverlay" />
         <function name="showDebugNetworkError" />
@@ -44,6 +45,7 @@
             visible="false"
         /> -->
         <SplashScreen id="splashScreen" />
+        <BlockScreen id="blockScreen" visible="false" />
         <OverlayHost id="overlayHost" />
         <ToastPresenter id="toastPresenter" />
         <ErrorStatePanel id="globalErrorScreen" visible="false" retryVisible="true" secondaryVisible="false" />

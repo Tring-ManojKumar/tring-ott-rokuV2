@@ -9,6 +9,7 @@ sub Main()
     RokuCore.InitializeGlobalConfiguration(screen.getGlobalNode())
     scene = screen.CreateScene("RootScene")
     screen.show()
+    scene.observeField("appExit", m.port)
 
 #if isDebugBuild
     ' The centralized NavigationCoordinator owns initial focus. Avoid forcing focus here
@@ -29,6 +30,18 @@ sub Main()
                 return
             end if
 
+        else if type(msg) = "roSGNodeEvent"
+            if msg.GetField() = "appExit"
+                eventScene = msg.GetRoSGNode()
+                if eventScene <> invalid
+                    AppLogInfo("Main", "appExit event received; scene value=" + eventScene.appExit.ToStr())
+                end if
+                if eventScene <> invalid and eventScene.appExit = true
+                    AppLogInfo("Main", "Closing SceneGraph screen")
+                    screen.close()
+                    return
+                end if
+            end if
         end if
 
     end while

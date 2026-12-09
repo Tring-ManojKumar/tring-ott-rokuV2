@@ -30,6 +30,10 @@ sub init()
     m.globalErrorScreen.observeField("retryRequested", "onGlobalErrorRetryRequested")
     m.overlayHost.observeField("result", "onOverlayResult")
     m.splashScreen = m.top.findNode("splashScreen")
+    m.blockScreen = m.top.findNode("blockScreen")
+    m.blockScreenWasShown = false
+    m.blockScreen.observeField("retryRequested", "onBlockScreenRetryRequested")
+    m.blockScreen.observeField("exitRequested", "onBlockScreenExitRequested")
     m.configurationTask = m.top.findNode("configurationTask")
     m.splashMinimumTimer = m.top.findNode("splashMinimumTimer")
     m.splashMinimumElapsed = false
@@ -121,6 +125,18 @@ sub onConfigurationStateChanged(event as object)
         initializeRemoteTheme(globalNode)
         m.theme = GetTheme()
         applyTheme()
+        blockReason = getStartupBlockReason(globalNode.resolvedConfig)
+        if blockReason <> ""
+            showBlockScreen(blockReason)
+            return
+        end if
+        if m.blockScreenWasShown
+            m.blockScreen.visible = false
+            m.blockScreen.retrying = false
+            m.blockScreenWasShown = false
+            m.initialScreenReady = false
+            m.splashScreen.visible = true
+        end if
         beginPostConfigurationFlow()
     else if state = "ERROR" or state = "OFFLINE"
         message = m.configurationTask.errorMessage
@@ -137,6 +153,8 @@ sub showConfigurationFailure(message as string, retryAction = "CONFIG" as string
         return
     end if
     m.pendingFailure = invalid
+    m.blockScreen.visible = false
+    m.blockScreen.retrying = false
     m.splashScreen.visible = true
     m.splashScreen.errorText = ""
     m.errorRetryAction = retryAction
@@ -150,6 +168,53 @@ sub showConfigurationFailure(message as string, retryAction = "CONFIG" as string
     m.globalErrorScreen.retrying = false
     m.globalErrorScreen.visible = true
     m.globalErrorScreen.callFunc("focusInitialAction")
+end sub
+
+function getStartupBlockReason(resolvedConfig as dynamic) as string
+    if resolvedConfig = invalid then return ""
+    common = resolvedConfig.common
+    platforms = resolvedConfig.platforms
+    if not RokuCore.IsConfigurationAssociativeArray(common) or not RokuCore.IsConfigurationAssociativeArray(platforms)
+        return "INACTIVE_CLIENT"
+    end if
+    if not isConfiguredTrue(common.is_client_active) or not isConfiguredTrue(platforms.is_client_active)
+        return "INACTIVE_CLIENT"
+    end if
+    return ""
+end function
+
+function isConfiguredTrue(value as dynamic) as boolean
+    if value = invalid then return false
+    valueType = LCase(type(value))
+    if valueType <> "roboolean" and valueType <> "boolean" then return false
+    return value = true
+end function
+
+sub showBlockScreen(reason as string)
+    m.blockScreen.blockReason = reason
+    m.blockScreen.retrying = false
+    m.blockScreen.visible = true
+    m.blockScreenWasShown = true
+    m.initialScreenReady = true
+    m.splashScreen.visible = true
+    m.globalErrorScreen.visible = false
+    m.blockScreen.setFocus(true)
+    m.blockScreen.callFunc("focusInitialAction")
+    m.globalErrorScreen.retrying = false
+    m.globalErrorScreen.message = ""
+    HideSplash()
+end sub
+
+sub onBlockScreenRetryRequested(event as object)
+    if not m.blockScreen.visible or m.blockScreen.retrying then return
+    m.blockScreen.retrying = true
+    m.retryRequestSucceeded = false
+    startConfiguration()
+end sub
+
+sub onBlockScreenExitRequested(event as object)
+    AppLogInfo("RootScene", "BlockScreen requested app exit")
+    m.top.appExit = true
 end sub
 
 function isNetworkFailure(errorResult as dynamic) as boolean
@@ -508,7 +573,7 @@ sub notifyScreenReady(screen as dynamic)
         m.initialScreenReady = true
         AppLogInfo("RootScene", "Initial user-facing route is ready; allowing splash to dismiss")
     end if
-    maybeHideSplash()
+    HideSplash()
     m.framework.onActiveScreenReady(screen)
 end sub
 
@@ -521,10 +586,10 @@ end function
 
 sub onSplashMinimumElapsed(event as object)
     m.splashMinimumElapsed = true
-    maybeHideSplash()
+    HideSplash()
 end sub
 
-sub maybeHideSplash()
+sub HideSplash()
     if m.initialScreenReady and m.splashMinimumElapsed
         m.splashScreen.visible = false
         if m.globalErrorScreen.visible and m.globalErrorScreen.retrying and m.retryRequestSucceeded and isSplashDismissalRoute()
@@ -594,6 +659,9 @@ sub onToastDataChanged(event as object)
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
+    if m.blockScreen <> invalid and m.blockScreen.visible
+        return m.blockScreen.callFunc("onKeyEvent", key, press)
+    end if
     if m.globalErrorScreen <> invalid and m.globalErrorScreen.visible and (key = "back" or key = "options")
         m.top.backExitsScene = false
         return true
@@ -665,6 +733,7 @@ sub onThemeRevisionChanged()
     m.theme = GetTheme()
     applyTheme()
     if m.splashScreen <> invalid then m.splashScreen.callFunc("applyTheme")
+    if m.blockScreen <> invalid then m.blockScreen.callFunc("applyTheme")
 end sub
 
 sub applyTheme()

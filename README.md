@@ -162,6 +162,9 @@ Services and repositories should return the complete result without replacing it
 
 The current Home playlist and Network Check screens use `RequestStateController` to observe any Task/ViewModel node that publishes `requestState`, `errorMessage`, and `errorResult`. The controller presents the shared fallback/empty panel and emits `retryRequested`; the screen handles that event by rerunning its own operation with its own parameters. For a new screen, add the controller, set its `requestTask` field to the operation's Task or ViewModel, and observe `retryRequested`. This checkout does not yet contain subscription, library, audio-detail, or video-detail API Tasks, so those flows need to adopt the same result fields when added. Connectivity restoration is detected when an operation is retried or started; the current implementation does not run a background connectivity poller or automatically reissue requests. `GetLinkStatus()` reports link connectivity, which may not prove that an upstream service is reachable.
 
+See `docs\T008-T013-retry-rules.md` for the future-screen retry contract and
+the current T-008/T-013 status.
+
 `Data.BaseApi` owns HTTP transport, retry policy, and request diagnostics.
 Authenticated request methods remain available on it for existing consumers,
 but delegate token validation, session restoration/refresh, and Registry

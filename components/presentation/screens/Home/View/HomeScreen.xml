@@ -53,10 +53,19 @@
         />
         <ImageGallery id="imageGallery" visible="false" />
         <MenuBar id="menuBar" translation="[40, 280]" />
-
         <RowListViewModel id="viewModel" />
         <RequestStateController id="requestController" translation="[0, 0]" />
+        <Group id="homeLoadingOverlay" visible="true">
+            <Rectangle id="homeLoadingBackground" width="1920" height="1080" color="0x000000FF" opacity="1.0" />
+            <AppSpinner id="homeLoading" translation="[800, 508]" width="320" height="64" text="" visible="true" />
+        </Group>
 
     </children>
+
+    <script type="text/brightscript" uri="pkg:/source/rokuCore/theme/ThemeProvider.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/GeneratedTheme.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Theme.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Colors.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Typography.bs" />
 
 </component>

@@ -6,6 +6,7 @@ sub init()
     m.title = m.top.findNode("pageTitle")
     m.description = m.top.findNode("pageDescription")
     m.contentGrid = m.top.findNode("destinationRows")
+    m.loading = m.top.findNode("destinationLoading")
     m.playlistTask = m.top.findNode("playlistTask")
     m.requestController = m.top.findNode("requestController")
     m.cleanedUp = false
@@ -19,6 +20,7 @@ sub init()
     m.requestController.observeField("fallbackVisible", "onFallbackVisibilityChanged")
     m.requestController.observeField("retryRequested", "onRetryRequested")
     m.requestController.observeField("secondaryRequested", "onSecondaryRequested")
+    m.requestController.observeField("requestState", "onRequestStateChanged")
     globalNode = GetGlobalAA()
     if m.menuBar <> invalid and globalNode <> invalid and globalNode.appConfig <> invalid
         m.menuBar.callFunc("configureMenu", globalNode.appConfig)
@@ -60,6 +62,8 @@ end sub
 
 sub startPlaylistRequest(playlistUrl as string)
     m.playlistUrl = playlistUrl
+    m.loading.visible = true
+    m.loading.isSpinning = true
     m.description.visible = true
     m.description.text = "Loading..."
     m.contentGrid.visible = false
@@ -71,6 +75,12 @@ sub startPlaylistRequest(playlistUrl as string)
         m.playlistTask.isAuthenticated = globalNode.authenticationState.isAuthenticated
     end if
     requestPlaylistTaskRun()
+end sub
+
+sub onRequestStateChanged(event as object)
+    isLoading = event.getData() = "LOADING"
+    m.loading.visible = isLoading
+    m.loading.isSpinning = isLoading
 end sub
 
 sub requestPlaylistTaskRun()
@@ -212,6 +222,7 @@ sub onFrameworkCleanupRequested(event as object)
         m.requestController.unobserveField("fallbackVisible")
         m.requestController.unobserveField("retryRequested")
         m.requestController.unobserveField("secondaryRequested")
+        m.requestController.unobserveField("requestState")
         m.requestController.requestTask = invalid
     end if
 end sub

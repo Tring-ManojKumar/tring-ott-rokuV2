@@ -10,7 +10,7 @@
         <field id="isLoading" type="boolean" />
         <field id="errorMessage" type="string" />
         <field id="errorResult" type="assocarray" />
-        <field id="requestState" type="string" value="IDLE" />
+        <field id="requestState" type="string" value="IDLE" alwaysNotify="true" />
         <field id="retryLimit" type="integer" value="1" />
         <field id="timeoutMs" type="integer" value="30000" />
     </interface>

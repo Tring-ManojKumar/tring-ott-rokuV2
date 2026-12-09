@@ -2,6 +2,7 @@ import "pkg:/source/navigation/NavigationEvents.bs"
 import "pkg:/source/navigation/AppRoutes.bs"
 import "pkg:/source/rokuCore/LocalizationProvider.bs"
 import "pkg:/source/rokuCore/GlobalConfigurationManager.bs"
+import "pkg:/data/api/NetworkStatus.bs"
 
 namespace OnboardingMode
     ' TEMPORARY: revert to false to restore the existing auth-check route after onboarding.
@@ -16,6 +17,9 @@ sub init()
     m.subtitle = m.top.findNode("screenSubtitle")
     m.getStartedButton = m.top.findNode("getStartedButton")
     m.mediaErrorPanel = m.top.findNode("mediaErrorPanel")
+    m.retryTimer = m.top.findNode("retryTimer")
+    m.retryTimer.observeField("fire", "onRetryTimerFired")
+    m.mediaRetrying = false
     m.viewModel = m.top.findNode("viewModel")
     m.featureTitles = [
         m.top.findNode("featureTitle1")
@@ -184,6 +188,7 @@ end function
 
 sub onVideoStateChanged(event as object)
     state = event.getData()
+    print "[ONBOARDING-DIAG] video state=" + state
     if state = "error"
         fallbackImage = stringValue(m.media.fallbackImage)
         if fallbackImage <> "" and fallbackImage <> stringValue(m.media.uri)
@@ -228,8 +233,34 @@ sub showMediaError()
 end sub
 
 sub onMediaRetryRequested(event as object)
-    renderMedia()
+    if m.mediaRetrying then return
+    m.mediaRetrying = true
+    m.mediaErrorPanel.retrying = true
+    m.video.control = "stop"
+    ' Keep focus on this screen so keys are swallowed while the loader is shown.
+    m.top.setFocus(true)
+    m.retryTimer.control = "stop"
+    m.retryTimer.control = "start"
 end sub
+
+sub onRetryTimerFired(event as object)
+    if not m.mediaRetrying then return
+    status = new DataLayer.NetworkStatus()
+    online = status.isOnline(true)
+    AppLogInfo("OnboardingScreen", "Media retry finished; online=" + online.ToStr())
+    m.mediaRetrying = false
+    m.mediaErrorPanel.retrying = false
+    if online
+        renderMedia()
+        setInitialFocus()
+    else
+        showMediaError()
+    end if
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    return m.mediaRetrying
+end function
 
 sub onMediaContinueRequested(event as object)
     completeOnboarding()
@@ -334,6 +365,8 @@ sub onCleanupRequested(event as object)
     if not event.getData() then return
     m.getStartedButton.unobserveField("activated")
     m.image.unobserveField("loadStatus")
+    m.retryTimer.control = "stop"
+    m.retryTimer.unobserveField("fire")
     m.mediaErrorPanel.unobserveField("retryRequested")
     m.mediaErrorPanel.unobserveField("secondaryRequested")
     if m.globalNode <> invalid then m.globalNode.unobserveField("localeCode")

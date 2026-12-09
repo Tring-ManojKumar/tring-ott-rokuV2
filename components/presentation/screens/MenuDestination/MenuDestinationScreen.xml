@@ -34,6 +34,7 @@
             focusable="true"
             visible="false"
         />
+        <AppSpinner id="destinationLoading" translation="[800, 508]" width="320" height="64" text="Loading..." visible="false" />
         <MenuBar id="menuBar" translation="[40, 280]" />
         <PlaylistFetchTask id="playlistTask" />
         <RequestStateController id="requestController" translation="[0, 0]" secondaryVisible="true" secondaryText="Back" />

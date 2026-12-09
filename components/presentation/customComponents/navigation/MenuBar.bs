@@ -48,15 +48,14 @@ end sub
 
 function buildMenuItems(appConfig as dynamic) as object
     items = []
-    if not isMenuAA(appConfig) then return items
-    hasHome = false
+    if not isMenuAA(appConfig) then appConfig = {}
+    strings = invalid
+    if m.global <> invalid then strings = m.global.strings
+    homeLabel = localizedMenuLabel(strings, "HOME", "Home")
+    items.Push({ label: homeLabel, route: AppRoutes.HOME, kind: "home" })
+    hasMyAccount = false
+    hasSwitchProfile = false
     hasSearch = false
-    strings = m.global.strings
-    if isMenuArray(appConfig.content) and appConfig.content.Count() > 0
-        homeLabel = localizedMenuLabel(strings, "HOME", "Home")
-        items.Push({ label: homeLabel, route: AppRoutes.HOME, kind: "home" })
-        hasHome = true
-    end if
 
     if isMenuArray(appConfig.menu)
         index = 0
@@ -66,20 +65,32 @@ function buildMenuItems(appConfig as dynamic) as object
                 if label <> ""
                     pageType = LCase(getMenuString(configItem, ["pageType", "page_type"]))
                     itemType = LCase(getMenuString(configItem, ["type"]))
-                    if LCase(label) = "switch accounts"
-                        items.Push({
-                            label: label
-                            route: AppRoutes.SWITCH_PROFILE
-                            kind: "switchAccounts"
-                            menuItem: configItem
-                        })
-                    else if pageType = "home"
-                        if hasHome
-                            items[0].label = label
-                        else
-                            items.Push({ label: label, route: AppRoutes.HOME, kind: "home", menuItem: configItem })
-                            hasHome = true
+                    normalizedLabel = LCase(label.Trim())
+                    isSwitchProfile = normalizedLabel = "switch accounts" or normalizedLabel = "switch profile" or pageType = "switch_profile" or pageType = "switchprofile"
+                    isMyAccount = normalizedLabel = "my account" or normalizedLabel = "account" or pageType = "profile"
+                    if isSwitchProfile
+                        if not hasSwitchProfile
+                            items.Push({
+                                label: localizedMenuLabel(strings, "SWITCH_PROFILE", "Switch Profile")
+                                route: AppRoutes.SWITCH_PROFILE
+                                kind: "switchAccounts"
+                                menuItem: configItem
+                            })
+                            hasSwitchProfile = true
                         end if
+                    else if isMyAccount
+                        if not hasMyAccount
+                            items.Push({
+                                label: localizedMenuLabel(strings, "MY_ACCOUNT", "My account")
+                                route: AppRoutes.MY_ACCOUNT
+                                kind: "profile"
+                                menuItem: configItem
+                            })
+                            hasMyAccount = true
+                        end if
+                    else if pageType = "home"
+                        items[0].label = label
+                        items[0].menuItem = configItem
                     else if pageType = "search" or itemType = "search"
                         if not hasSearch
                             items.Push({
@@ -90,13 +101,6 @@ function buildMenuItems(appConfig as dynamic) as object
                             })
                             hasSearch = true
                         end if
-                    else if pageType = "profile"
-                        items.Push({
-                            label: label
-                            route: AppRoutes.MY_ACCOUNT
-                            kind: "profile"
-                            menuItem: configItem
-                        })
                     else
                         routeKey = "api-menu-" + index.ToStr()
                         items.Push({
@@ -121,17 +125,22 @@ function buildMenuItems(appConfig as dynamic) as object
             playlistId: features.searchPlaylist
         })
     end if
-    hasSwitchAccounts = false
-    for each item in items
-        if item.kind = "switchAccounts" then hasSwitchAccounts = true
-    end for
-    if not hasSwitchAccounts
+    if not hasMyAccount
         items.Push({
-            label: "Switch accounts"
+            label: localizedMenuLabel(strings, "MY_ACCOUNT", "My account")
+            route: AppRoutes.MY_ACCOUNT
+            kind: "profile"
+        })
+    end if
+    if not hasSwitchProfile
+        items.Push({
+            label: localizedMenuLabel(strings, "SWITCH_PROFILE", "Switch Profile")
             route: AppRoutes.SWITCH_PROFILE
             kind: "switchAccounts"
         })
     end if
+    ' Temporary entry for exercising the global network error panel from Home.
+    items.Push({ label: "Error", route: "debug-network-error", kind: "debugNetworkError" })
     return items
 end function
 
@@ -191,6 +200,7 @@ function getDefaultMenuIcon(label as string) as string
     if normalized = "home" then return "pkg:/assets/images/home_icon.png"
     if normalized = "search" then return "pkg:/assets/images/search_icon.png"
     if normalized = "switch accounts" then return "pkg:/assets/images/profile_icon.png"
+    if normalized = "switch profile" then return "pkg:/assets/images/profile_icon.png"
     if normalized = "profile" or normalized = "my account" or normalized = "account"
         return "pkg:/assets/images/myAccount_icon.png"
     end if
@@ -571,6 +581,10 @@ function handleMenuKey(key as string, press = true as boolean) as boolean
         if event = invalid then return false
         scene = m.top.getScene()
         if scene = invalid or not scene.hasField("navigationEvent") then return false
+        if event.type = "debugNetworkError"
+            scene.callFunc("showDebugNetworkError")
+            return true
+        end if
         scene.navigationEvent = event
         return true
     end if
@@ -584,6 +598,9 @@ end function
 function buildMenuNavigationEvent(index as integer) as dynamic
     if index < 0 or index >= m.items.Count() then return invalid
     item = m.items[index]
+    if item.kind = "debugNetworkError"
+        return { type: "debugNetworkError" }
+    end if
     events = new NavigationEvents()
     if item.kind = "home" then return events.reset(AppRoutes.HOME, { focusContent: true })
     if item.kind = "search"

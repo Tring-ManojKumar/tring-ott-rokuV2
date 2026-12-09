@@ -7,6 +7,13 @@ sub init()
     m.grid.focusable = true
     m.menuBar = m.top.findNode("menuBar")
     if m.menuBar <> invalid then m.menuBar.selectedRoute = AppRoutes.HOME
+    m.loading = m.top.findNode("homeLoading")
+    m.loadingOverlay = m.top.findNode("homeLoadingOverlay")
+    loadingBackground = m.top.findNode("homeLoadingBackground")
+    theme = GetTheme()
+    if loadingBackground <> invalid and theme <> invalid and theme.colors <> invalid
+        loadingBackground.color = ThemeColor(theme.colors.background)
+    end if
     m.viewModel = m.top.findNode("viewModel")
     m.imageGallery = m.top.findNode("imageGallery")
     m.requestController = m.top.findNode("requestController")
@@ -19,6 +26,10 @@ sub init()
     m.requestController.requestTask = m.viewModel
     m.requestController.observeField("fallbackVisible", "onFallbackVisibilityChanged")
     m.requestController.observeField("retryRequested", "onRetryRequested")
+    m.requestController.observeField("requestState", "onRequestStateChanged")
+    m.lastRequestState = m.requestController.requestState
+    if m.loading <> invalid then m.loading.isSpinning = true
+    configureHomeMenu()
 
     m.viewModel.playlistUrl = AppConfig.GetPlaylistUrl()
     m.viewModel.callFunc("loadPlaylist")
@@ -33,9 +44,28 @@ sub onContentChanged(event as object)
     end if
 end sub
 
+sub onRequestStateChanged(event as object)
+    state = event.getData()
+    wasFailed = m.lastRequestState = "ERROR" or m.lastRequestState = "OFFLINE"
+    m.lastRequestState = state
+    if m.loading <> invalid
+        m.loading.visible = state = "LOADING"
+        m.loading.isSpinning = state = "LOADING"
+    end if
+    if m.loadingOverlay <> invalid then m.loadingOverlay.visible = state = "LOADING"
+    if state = "LOADING"
+        m.grid.visible = false
+        if wasFailed and m.menuBar <> invalid then m.menuBar.callFunc("focusMenu")
+    else if state = "SUCCESS"
+        m.grid.visible = m.grid.content <> invalid and m.grid.content.getChildCount() > 0
+    else if state = "EMPTY" or state = "ERROR" or state = "OFFLINE"
+        m.grid.visible = false
+    end if
+end sub
+
 function setInitialFocus() as boolean
     if m.requestController <> invalid and m.requestController.fallbackVisible
-        return m.requestController.callFunc("focusInitialAction")
+        if m.requestController.callFunc("focusInitialAction") then return true
     end if
     if m.menuBar = invalid then return false
     params = m.top.navigationParams
@@ -103,6 +133,7 @@ sub onFrameworkCleanupRequested(event as object)
     if m.requestController <> invalid
         m.requestController.unobserveField("fallbackVisible")
         m.requestController.unobserveField("retryRequested")
+        m.requestController.unobserveField("requestState")
     end if
     if m.requestController <> invalid then m.requestController.requestTask = invalid
 end sub
@@ -124,6 +155,24 @@ sub onFocusedChildChanged(event as object)
     m.menuBar.callFunc("refreshFocusState")
 end sub
 
+sub configureHomeMenu()
+    globalNode = GetGlobalAA()
+    if m.menuBar = invalid or globalNode = invalid or globalNode.appConfig = invalid then return
+    m.menuBar.callFunc("configureMenu", globalNode.appConfig)
+end sub
+
+sub showLoadingState()
+    if m.loadingOverlay <> invalid then m.loadingOverlay.visible = true
+    if m.loading <> invalid
+        m.loading.visible = true
+        m.loading.isSpinning = true
+    end if
+    m.grid.visible = false
+end sub
+
 sub onRetryRequested(event as object)
+    AppLogInfo("HomeScreen", "Retry activated; starting Home content request")
+    showLoadingState()
+    configureHomeMenu()
     m.viewModel.callFunc("loadPlaylist")
 end sub

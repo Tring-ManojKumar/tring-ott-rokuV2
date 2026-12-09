@@ -10,6 +10,7 @@ import "pkg:/source/rokuCore/theme/ThemeProvider.bs"
 import "pkg:/source/rokuCore/LocalizationProvider.bs"
 import "pkg:/domain/usecases/ResolveOnboardingUseCase.bs"
 import "pkg:/data/repositories/StartupStateRepositoryImpl.bs"
+import "pkg:/data/api/NetworkStatus.bs"
 
 sub init()
     AppLogInfo("RootScene", "Initialization started")
@@ -18,6 +19,15 @@ sub init()
     m.navigationHost = m.top.findNode("navigationHost")
     m.overlayHost = m.top.findNode("overlayHost")
     m.toastPresenter = m.top.findNode("toastPresenter")
+    m.globalErrorScreen = m.top.findNode("globalErrorScreen")
+    m.errorRetryAction = "CONFIG"
+    m.retryRequestSucceeded = false
+    m.homeMenuConfigured = false
+    m.retryLoaderElapsed = true
+    m.pendingFailure = invalid
+    m.retryLoaderTimer = m.top.findNode("retryLoaderTimer")
+    m.retryLoaderTimer.observeField("fire", "onRetryLoaderElapsed")
+    m.globalErrorScreen.observeField("retryRequested", "onGlobalErrorRetryRequested")
     m.overlayHost.observeField("result", "onOverlayResult")
     m.splashScreen = m.top.findNode("splashScreen")
     m.configurationTask = m.top.findNode("configurationTask")
@@ -45,51 +55,164 @@ sub init()
     m.splashMinimumTimer.observeField("fire", "onSplashMinimumElapsed")
     m.splashMinimumTimer.control = "start"
     m.configurationTask.observeField("requestState", "onConfigurationStateChanged")
+    m.configurationTask.observeField("state", "onConfigurationTaskStateChanged")
     m.homeConfigurationTask = m.top.findNode("homeConfigurationTask")
     m.homeConfigurationTask.observeField("requestState", "onHomeConfigurationStateChanged")
+    m.homeConfigurationTask.observeField("state", "onHomeConfigurationTaskStateChanged")
     m.authenticationRestoreTask = m.top.findNode("authenticationRestoreTask")
     m.authenticationRestoreTask.observeField("requestState", "onAuthenticationRestoreStateChanged")
     m.authenticationRestoreStarted = false
     m.authenticationRestoreCompleted = false
     m.homeConfigurationStarted = false
+    m.configurationRunPending = false
+    m.homeConfigurationRunPending = false
     startConfiguration()
 end sub
 
 sub startConfiguration()
     if m.configurationTask = invalid then return
-    state = m.configurationTask.state
-    if state = "run" then return
-    if state = "done" then m.configurationTask.control = "STOP"
     ' m.splashScreen.statusText = "Loading application configuration…"
     m.splashScreen.errorText = ""
-    m.configurationTask.control = "RUN"
+    m.configurationRunPending = true
+    AppLogInfo("RootScene", "Starting configuration request; task state=" + m.configurationTask.state)
+    advanceConfigurationTask()
+end sub
+
+sub advanceConfigurationTask()
+    if not m.configurationRunPending then return
+    state = m.configurationTask.state
+    if state = "done"
+        m.configurationTask.control = "STOP"
+    else if state = "stop" or state = "init"
+        m.configurationRunPending = false
+        m.configurationTask.control = "RUN"
+    end if
+end sub
+
+sub onConfigurationTaskStateChanged(event as object)
+    if m.configurationRunPending then advanceConfigurationTask()
+end sub
+
+sub advanceHomeConfigurationTask()
+    if not m.homeConfigurationRunPending then return
+    state = m.homeConfigurationTask.state
+    if state = "done"
+        m.homeConfigurationTask.control = "STOP"
+    else if state = "stop" or state = "init"
+        m.homeConfigurationRunPending = false
+        m.homeConfigurationTask.control = "RUN"
+    end if
+end sub
+
+sub onHomeConfigurationTaskStateChanged(event as object)
+    if m.homeConfigurationRunPending then advanceHomeConfigurationTask()
 end sub
 
 sub onConfigurationStateChanged(event as object)
     state = event.getData()
+    AppLogInfo("RootScene", "Configuration request state=" + state)
     if state = "SUCCESS"
         globalNode = GetGlobalAA()
         if not RokuCore.SaveInitialConfiguration(globalNode, m.configurationTask.result)
             RokuCore.SetConfigurationFailure(globalNode, { message: "Configuration result could not be applied." })
-            showConfigurationFailure("Application configuration could not be initialized. Press OK to retry.")
+            showConfigurationFailure("Application configuration could not be initialized.")
             return
         end if
+        if not m.globalErrorScreen.retrying then clearConfigurationFailure()
+        m.retryRequestSucceeded = true
         initializeRemoteTheme(globalNode)
         m.theme = GetTheme()
         applyTheme()
         beginPostConfigurationFlow()
     else if state = "ERROR" or state = "OFFLINE"
         message = m.configurationTask.errorMessage
-        if message = invalid or message = "" then message = "Application configuration could not be loaded. Press OK to retry."
+        if message = invalid or message = "" then message = "Application configuration could not be loaded."
         RokuCore.SetConfigurationFailure(GetGlobalAA(), m.configurationTask.errorResult)
-        showConfigurationFailure(message + " Press OK to retry.")
+        showConfigurationFailure(message, "CONFIG", m.configurationTask.errorResult, state = "OFFLINE")
     end if
 end sub
 
-sub showConfigurationFailure(message as string)
+sub showConfigurationFailure(message as string, retryAction = "CONFIG" as string, errorResult = invalid as dynamic, isOffline = false as boolean)
+    if m.globalErrorScreen.retrying and not m.retryLoaderElapsed
+        ' Keep the loader visible for a minimum time so an instant offline failure is not mistaken for a stale screen.
+        m.pendingFailure = { message: message, retryAction: retryAction, errorResult: errorResult, isOffline: isOffline }
+        return
+    end if
+    m.pendingFailure = invalid
     m.splashScreen.visible = true
-    m.splashScreen.errorText = message
+    m.splashScreen.errorText = ""
     m.splashScreen.statusText = "Startup paused"
+    m.errorRetryAction = retryAction
+    m.homeMenuConfigured = false
+    m.retryRequestSucceeded = false
+    m.globalErrorScreen.title = "Unable to Load Content"
+    if isOffline or isNetworkFailure(errorResult)
+        m.globalErrorScreen.title = "No Internet Connection"
+    end if
+    m.globalErrorScreen.message = message
+    m.globalErrorScreen.retrying = false
+    m.globalErrorScreen.visible = true
+    m.globalErrorScreen.callFunc("focusInitialAction")
+end sub
+
+function isNetworkFailure(errorResult as dynamic) as boolean
+    if errorResult = invalid or errorResult.category = invalid then return false
+    category = UCase(errorResult.category.ToStr())
+    return category = "OFFLINE" or category = "NETWORK" or category = "TIMEOUT"
+end function
+
+sub clearConfigurationFailure()
+    if m.globalErrorScreen = invalid or not m.globalErrorScreen.visible then return
+    m.globalErrorScreen.retrying = false
+    m.globalErrorScreen.visible = false
+    m.globalErrorScreen.message = ""
+end sub
+
+sub onGlobalErrorRetryRequested(event as object)
+    if m.globalErrorScreen = invalid or not m.globalErrorScreen.visible or m.globalErrorScreen.retrying then return
+    m.globalErrorScreen.retrying = true
+    m.retryRequestSucceeded = false
+    m.retryLoaderElapsed = false
+    m.pendingFailure = invalid
+    m.retryLoaderTimer.control = "stop"
+    m.retryLoaderTimer.control = "start"
+    m.top.setFocus(true)
+    AppLogInfo("RootScene", "Retry requested: " + m.errorRetryAction)
+    status = new DataLayer.NetworkStatus()
+    if not status.isOnline(true)
+        ' V1 behavior: confirm real internet first; when offline, show the loader for the minimum time then the error again.
+        AppLogInfo("RootScene", "Retry skipped: no internet connection")
+        m.pendingFailure = { message: m.globalErrorScreen.message, retryAction: m.errorRetryAction, errorResult: invalid, isOffline: true }
+        return
+    end if
+    if m.errorRetryAction = "HOME_CONFIG"
+        startHomeConfigurationRetry()
+    else
+        startConfiguration()
+    end if
+end sub
+
+sub startHomeConfigurationRetry()
+    if m.homeConfigurationTask = invalid then return
+    globalNode = GetGlobalAA()
+    if globalNode = invalid or globalNode.resolvedConfig = invalid or globalNode.resolvedConfig.configId = invalid
+        showConfigurationFailure("Home configuration is unavailable.", "HOME_CONFIG")
+        return
+    end if
+    m.homeConfigurationStarted = true
+    m.homeConfigurationTask.configId = globalNode.resolvedConfig.configId.ToStr()
+    m.homeConfigurationRunPending = true
+    AppLogInfo("RootScene", "Retrying Home configuration request; task state=" + m.homeConfigurationTask.state)
+    advanceHomeConfigurationTask()
+end sub
+
+sub onRetryLoaderElapsed(event as object)
+    m.retryLoaderElapsed = true
+    pending = m.pendingFailure
+    if pending <> invalid
+        m.pendingFailure = invalid
+        showConfigurationFailure(pending.message, pending.retryAction, pending.errorResult, pending.isOffline)
+    end if
 end sub
 
 sub beginPostConfigurationFlow()
@@ -102,7 +225,7 @@ sub initializeApplicationNavigation(initialRoute as string, initialParams = inva
     initialized = m.framework.initialize({ root: m.navigationHost, initialRoute: initialRoute, initialParams: initialParams, routes: navigationConfig.routes, theme: m.theme, lifecycleDiagnostics: m.lifecycleDiagnostics })
     if not initialized
         AppLogError("RootScene", "Framework navigation initialization failed: " + m.framework.getLastError())
-        showConfigurationFailure("Application navigation could not be initialized. Press OK to retry.")
+        showConfigurationFailure("Application navigation could not be initialized.")
         return
     end if
     if initialRoute = AppRoutes.HOME then m.homeScreen = m.framework.getCurrentScreen()
@@ -141,15 +264,19 @@ sub startSecondAppConfiguration()
         if currentRoute <> invalid and currentRoute.route = AppRoutes.HOME
             m.homeScreen = m.framework.getCurrentScreen()
             configureActiveHomeMenu()
+            m.retryRequestSucceeded = true
+            observeActiveScreenReadiness()
             return
         end if
         handled = routeToHome()
         if not handled
-            showConfigurationFailure("Home navigation failed: " + m.framework.getLastError())
+            m.homeConfigurationStarted = false
+            showConfigurationFailure("Home navigation failed: " + m.framework.getLastError(), "HOME_CONFIG")
             return
         end if
         m.homeScreen = m.framework.getCurrentScreen()
         configureActiveHomeMenu()
+        m.retryRequestSucceeded = true
         observeActiveScreenReadiness()
         return
     end if
@@ -158,26 +285,35 @@ sub startSecondAppConfiguration()
     ' m.splashScreen.statusText = "Loading Home configuration..."
     m.splashScreen.errorText = ""
     m.homeConfigurationTask.configId = globalNode.resolvedConfig.configId
-    m.homeConfigurationTask.control = "RUN"
+    m.homeConfigurationRunPending = true
+    AppLogInfo("RootScene", "Starting Home configuration request; task state=" + m.homeConfigurationTask.state)
+    advanceHomeConfigurationTask()
 end sub
 
 sub onHomeConfigurationStateChanged(event as object)
     state = event.getData()
-    if state = "ERROR"
+    AppLogInfo("RootScene", "Home configuration request state=" + state)
+    if state = "ERROR" or state = "OFFLINE"
         m.homeConfigurationStarted = false
-        RokuCore.SetConfigurationStatus(GetGlobalAA(), "HOME_CONFIG_FAILED", m.homeConfigurationTask.errorMessage)
-        showConfigurationFailure(m.homeConfigurationTask.errorMessage + " Press OK to retry.")
+        message = m.homeConfigurationTask.errorMessage
+        if message = invalid or message = "" then message = "Home configuration could not be loaded."
+        RokuCore.SetConfigurationStatus(GetGlobalAA(), "HOME_CONFIG_FAILED", { message: message })
+        showConfigurationFailure(message, "HOME_CONFIG", m.homeConfigurationTask.errorResult, state = "OFFLINE")
         return
     end if
     if state <> "SUCCESS" then return
     globalNode = GetGlobalAA()
     if not RokuCore.SaveHomeConfiguration(globalNode, m.homeConfigurationTask.result)
-        showConfigurationFailure("The Home application configuration could not be saved.")
+        m.homeConfigurationStarted = false
+        showConfigurationFailure("The Home application configuration could not be saved.", "HOME_CONFIG")
         return
     end if
+    RokuCore.SetConfigurationStatus(globalNode, "READY")
+    m.retryRequestSucceeded = true
     handled = routeToHome()
     if not handled
-        showConfigurationFailure("Home navigation failed: " + m.framework.getLastError())
+        m.homeConfigurationStarted = false
+        showConfigurationFailure("Home navigation failed: " + m.framework.getLastError(), "HOME_CONFIG")
         return
     end if
     m.homeScreen = m.framework.getCurrentScreen()
@@ -199,6 +335,7 @@ sub configureActiveHomeMenu()
     end if
     menuBar.selectedRoute = AppRoutes.HOME
     menuBar.callFunc("configureMenu", globalNode.appConfig)
+    m.homeMenuConfigured = true
 end sub
 
 function isAuthenticationEnabled(resolved as dynamic) as boolean
@@ -370,6 +507,7 @@ end sub
 
 sub notifyScreenReady(screen as dynamic)
     if screen = invalid then return
+    AppLogInfo("RootScene", "Screen ready: " + screen.subtype())
     if not m.initialScreenReady and (screen.isSameNode(m.homeScreen) or isSplashDismissalRoute())
         m.initialScreenReady = true
         AppLogInfo("RootScene", "Initial user-facing route is ready; allowing splash to dismiss")
@@ -393,11 +531,29 @@ end sub
 sub maybeHideSplash()
     if m.initialScreenReady and m.splashMinimumElapsed
         m.splashScreen.visible = false
+        if m.globalErrorScreen.visible and m.globalErrorScreen.retrying and m.retryRequestSucceeded and isSplashDismissalRoute()
+            screen = m.framework.getCurrentScreen()
+            if screen = invalid then return
+            if screen.hasField("isReady") and not screen.isReady then return
+            currentRoute = m.framework.getCurrentRoute()
+            if currentRoute <> invalid and currentRoute.route = AppRoutes.HOME and not m.homeMenuConfigured then return
+            clearConfigurationFailure()
+            if screen.hasField("frameworkSupportsInitialFocus") and screen.frameworkSupportsInitialFocus
+                focused = screen.callFunc("setInitialFocus")
+                if not focused then AppLogWarn("RootScene", "Could not restore focus after startup retry")
+            end if
+            AppLogInfo("RootScene", "Startup retry completed; active screen revealed")
+        end if
     end if
 end sub
 
 sub onNavigationEventChanged(event as object)
-    handled = m.framework.handleEvent(event.getData())
+    navigationEvent = event.getData()
+    if navigationEvent <> invalid and navigationEvent.type = "debugNetworkError"
+        showDebugNetworkError()
+        return
+    end if
+    handled = m.framework.handleEvent(navigationEvent)
     if not handled then AppLogError("RootScene", "Navigation event was rejected: " + m.framework.getLastError())
     if handled
         m.overlayHost.callFunc("dismissOverlay", false)
@@ -420,6 +576,11 @@ sub onNavigationEventChanged(event as object)
     end if
 end sub
 
+function showDebugNetworkError() as boolean
+    showConfigurationFailure("Your display is not connected to the internet. Check your connection.", "HOME_CONFIG", invalid, true)
+    return true
+end function
+
 function showOverlay(overlay as object, focusRoot as object) as boolean
     return m.overlayHost.callFunc("showOverlay", overlay, focusRoot)
 end function
@@ -437,17 +598,9 @@ sub onToastDataChanged(event as object)
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
-    if press and key = "OK"
-        globalNode = GetGlobalAA()
-        if globalNode.configurationStatus = "FAILED"
-            startConfiguration()
-            return true
-        end if
-        if globalNode.configurationStatus = "HOME_CONFIG_FAILED" then startSecondAppConfiguration() : return true
-        if globalNode.configurationStatus = "READY" and not m.homeConfigurationStarted and globalNode.authenticationState.status = "GUEST"
-            startSecondAppConfiguration()
-            return true
-        end if
+    if m.globalErrorScreen <> invalid and m.globalErrorScreen.visible and (key = "back" or key = "options")
+        m.top.backExitsScene = false
+        return true
     end if
     if press and key = "back"
 #if isRegistryDiagnosticBuild

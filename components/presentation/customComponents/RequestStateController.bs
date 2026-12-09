@@ -51,9 +51,9 @@ sub syncFromTask()
             message = "You are offline. Check your connection and try again."
         end if
 
-        retryable = state = "OFFLINE"
+        retryable = state = "ERROR" or state = "OFFLINE"
         if task.hasField("errorResult") and task.errorResult <> invalid
-            if task.errorResult.retryable then retryable = true
+            if task.errorResult.retryable <> invalid then retryable = task.errorResult.retryable
         end if
         if state = "EMPTY" then retryable = false
 

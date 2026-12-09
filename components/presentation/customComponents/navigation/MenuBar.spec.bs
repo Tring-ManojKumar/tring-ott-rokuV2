@@ -108,7 +108,7 @@ namespace tests.components
             }
             m.top.callFunc("configureMenu", appConfig)
             items = m.top.callFunc("buildMenuItems", appConfig)
-            m.assertEqual(items.Count(), 5)
+            m.assertEqual(items.Count(), 6)
             m.assertEqual(items[0].label, "Start")
             m.assertEqual(items[1].label, "Films")
             m.assertEqual(items[1].menuItem.iconUrl, "pkg:/assets/films.png")
@@ -116,6 +116,7 @@ namespace tests.components
             m.assertEqual(items[3].route, "api-menu-3")
             m.assertEqual(items[4].label, "Switch accounts")
             m.assertEqual(items[4].route, "switchProfile")
+            m.assertEqual(items[5].label, "Error")
         end function
 
         @describe("menu sizing")
@@ -289,7 +290,7 @@ namespace tests.components
             m.assertEqual(event.params.menuItem.contentId, "films-id")
         end function
 
-        @it("does not add Home or Search when the V1 feature conditions are absent")
+        @it("always includes Home, My account, and Switch accounts")
         function includesOnlyConfiguredMenuAndProfile()
             appConfig = {
                 content: []
@@ -298,10 +299,22 @@ namespace tests.components
             }
             m.top.callFunc("configureMenu", appConfig)
             items = m.top.callFunc("buildMenuItems", appConfig)
-            m.assertEqual(items.Count(), 2)
-            m.assertEqual(items[0].label, "Featured")
-            m.assertEqual(items[1].kind, "switchAccounts")
-            m.assertEqual(m.top.callFunc("getDefaultMenuIcon", items[1].label), "pkg:/assets/images/profile_icon.png")
+            m.assertEqual(items.Count(), 5)
+            m.assertEqual(items[0].route, "home")
+            m.assertEqual(items[1].label, "Featured")
+            m.assertEqual(items[2].route, "myAccount")
+            m.assertEqual(items[3].kind, "switchAccounts")
+            m.assertEqual(m.top.callFunc("getDefaultMenuIcon", items[3].label), "pkg:/assets/images/profile_icon.png")
+            m.assertEqual(items[4].label, "Error")
+        end function
+
+        @it("keeps the three primary menu entries when remote configuration is absent")
+        function includesRequiredEntriesWithoutConfiguration()
+            items = m.top.callFunc("buildMenuItems", invalid)
+            m.assertEqual(items.Count(), 4)
+            m.assertEqual(items[0].route, "home")
+            m.assertEqual(items[1].route, "myAccount")
+            m.assertEqual(items[2].route, "switchProfile")
         end function
 
         @it("renders each API media menu entry and maps its label to the matching icon")
@@ -318,13 +331,14 @@ namespace tests.components
             }
             m.top.callFunc("configureMenu", appConfig)
             items = m.top.callFunc("buildMenuItems", appConfig)
-            m.assertEqual(items.Count(), 6)
+            m.assertEqual(items.Count(), 8)
             m.assertEqual(items[1].label, "Podcast Series Without Season")
             m.assertEqual(items[4].label, "Test Geo")
             m.assertEqual(m.top.callFunc("getDefaultMenuIcon", " HOME "), "pkg:/assets/images/home_icon.png")
             m.assertEqual(m.top.callFunc("getDefaultMenuIcon", "Movies Playlist"), "pkg:/assets/images/movie_icon.png")
             m.assertEqual(m.top.callFunc("getDefaultMenuIcon", items[1].label), "pkg:/assets/images/webSeries_icon.png")
-            m.assertEqual(items[items.Count() - 1].label, "Switch accounts")
+            m.assertEqual(items[items.Count() - 2].label, "Switch accounts")
+            m.assertEqual(items[items.Count() - 1].label, "Error")
         end function
 
         @it("routes Switch accounts to the switch profile destination")
@@ -336,7 +350,7 @@ namespace tests.components
             }
             m.top.callFunc("configureMenu", appConfig)
             items = m.top.callFunc("buildMenuItems", appConfig)
-            event = m.top.callFunc("buildMenuNavigationEvent", items.Count() - 1)
+            event = m.top.callFunc("buildMenuNavigationEvent", items.Count() - 2)
             m.assertEqual(event.route, "switchProfile")
             m.assertEqual(event.params.destinationKind, "switchProfile")
             m.assertEqual(event.params.title, "Switch accounts")

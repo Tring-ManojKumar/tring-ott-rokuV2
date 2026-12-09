@@ -1,5 +1,6 @@
 sub init()
     m.spinner = m.top.findNode("spinner")
+    m.loaderImage = m.top.findNode("loaderImage")
     m.message = m.top.findNode("message")
     updateSpinner()
 end sub
@@ -9,15 +10,22 @@ sub updateSpinner(event = invalid as dynamic)
     theme = GetTheme()
     size = m.top.size
     if size <= 0 then size = theme.components.spinner.size
-    spinnerColor = m.top.spinnerColor
-    if spinnerColor = -1 then spinnerColor = ThemeColor(theme.components.spinner.color)
     textColor = m.top.textColor
     if textColor = -1 then textColor = ThemeColor(theme.colors.textSecondary)
 
+    loaderUri = RokuCore.GetAssetPath("images", "loader")
+    if loaderUri <> invalid and loaderUri <> ""
+        m.spinner.uri = loaderUri
+        m.loaderImage.visible = false
+    else
+        m.loaderImage.visible = false
+    end if
+    m.spinner.visible = true
     m.spinner.width = size
     m.spinner.height = size
     m.spinner.numSegments = theme.components.spinner.segments
-    m.spinner.color = spinnerColor
+    m.spinner.spinInterval = 1.0
+
     hasText = m.top.text <> ""
     spinnerX = (m.top.width - size) / 2
     messageX = 0

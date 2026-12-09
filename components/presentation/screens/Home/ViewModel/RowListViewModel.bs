@@ -1,4 +1,5 @@
 import "pkg:/utils/logging/LifecycleDiagnostics.bs"
+import "pkg:/utils/logging/Logger.bs"
 
 sub init()
     m.playlistLoading = false
@@ -59,7 +60,10 @@ end function
 
 function loadPlaylist() as boolean
     if m.suspended or m.cleanedUp then return false
-    if m.playlistLoading then return false
+    if m.playlistLoading
+        AppLogWarn("HomeViewModel", "Ignoring duplicate playlist request while one is running")
+        return false
+    end if
     m.playlistLoading = true
     m.top.requestState = "LOADING"
     m.top.errorMessage = ""
@@ -165,6 +169,7 @@ end sub
 
 sub onPlaylistStateChanged(event as object)
     state = event.getData()
+    AppLogInfo("HomeViewModel", "Playlist request completed with state=" + state)
     LogLifecycleRequestState(m.top.getParent(), "home", "fetchTask", m.lastPlaylistRequestState, state)
     m.lastPlaylistRequestState = state
     if IsLifecycleRequestTerminal(state)

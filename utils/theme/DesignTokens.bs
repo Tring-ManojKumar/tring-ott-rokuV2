@@ -92,7 +92,7 @@ function GetDesignTokenDefaults() as object
                 iconLabelGap: 20
                 fontSize: 24
             }
-            spinner: { color: "accent", size: 40, segments: 12 }
+            spinner: { color: "accent", size: 80, segments: 12 }
         }
     }
 end function

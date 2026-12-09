@@ -1,9 +1,11 @@
 namespace DataLayer
     class NetworkStatus
-        function isOnline() as boolean
+        function isOnline(forceCheck = false as boolean) as boolean
             deviceInfo = CreateObject("roDeviceInfo")
             if deviceInfo = invalid then return false
-            return deviceInfo.GetLinkStatus()
+            if not deviceInfo.GetLinkStatus() then return false
+            if forceCheck then deviceInfo.ForceInternetStatusCheck()
+            return deviceInfo.GetInternetStatus()
         end function
     end class
 end namespace

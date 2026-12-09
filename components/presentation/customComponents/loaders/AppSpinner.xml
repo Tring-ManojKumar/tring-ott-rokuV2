@@ -10,6 +10,7 @@
         <field id="isSpinning" type="boolean" value="true" onChange="updateSpinner" />
     </interface>
     <children>
+        <Poster id="loaderImage" width="40" height="40" loadDisplayMode="scaleToFit" visible="false" />
         <BusySpinner id="spinner" width="40" height="40" numSegments="12" />
         <Label id="message" width="160" height="40" horizAlign="center" vertAlign="center" />
     </children>

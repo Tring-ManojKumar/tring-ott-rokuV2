@@ -3,9 +3,14 @@ sub init()
     m.pageTitle = m.top.findNode("pageTitle")
     m.pageDescription = m.top.findNode("pageDescription")
     m.appLogo = m.top.findNode("appLogo")
+    m.backdrop = m.top.findNode("backdrop")
     m.retryButton = m.top.findNode("retryButton")
     m.secondaryButton = m.top.findNode("secondaryButton")
+    m.retrySpinner = m.top.findNode("retrySpinner")
+    m.retryOverlay = m.top.findNode("retryOverlay")
+    m.retryOverlayBackground = m.top.findNode("retryOverlayBackground")
     m.focusTimer = m.top.findNode("focusTimer")
+    if m.global <> invalid then m.global.observeField("themeRevision", "onThemeRevisionChanged")
     applyTheme()
     m.retryButton.observeField("activated", "onRetryActivated")
     m.secondaryButton.observeField("activated", "onSecondaryActivated")
@@ -14,6 +19,10 @@ sub init()
     updateMessage()
     updateIcon()
     updateButtons()
+end sub
+
+sub onThemeRevisionChanged(event as object)
+    applyTheme()
 end sub
 
 sub applyTheme()
@@ -28,8 +37,9 @@ sub applyTheme()
     end if
     if m.backdrop <> invalid
         m.backdrop.color = ThemeColor(theme.colors.background)
-        m.backdrop.opacity = 0.88
+        m.backdrop.opacity = 1.0
     end if
+    if m.retryOverlayBackground <> invalid then m.retryOverlayBackground.color = ThemeColor(theme.colors.background)
 end sub
 
 sub updateTitle()
@@ -56,9 +66,22 @@ sub updateButtons()
         m.secondaryButton.text = m.top.secondaryText
         m.secondaryButton.visible = m.top.secondaryVisible
     end if
+    if m.top.secondaryVisible
+        m.retryButton.translation = [598, 502]
+        m.secondaryButton.translation = [976, 502]
+    else
+        m.retryButton.translation = [787, 502]
+    end if
+    ' Retrying swaps the whole panel for an opaque loader so nothing behind it shows through.
+    if m.retryOverlay <> invalid then m.retryOverlay.visible = m.top.retrying
+    if m.retrySpinner <> invalid
+        m.retrySpinner.visible = m.top.retrying
+        m.retrySpinner.isSpinning = m.top.retrying
+    end if
 end sub
 
 sub onRetryActivated(event as object)
+    if m.top.retrying or not m.top.retryVisible then return
     m.top.retryRequested = not m.top.retryRequested
 end sub
 
@@ -67,15 +90,15 @@ sub onSecondaryActivated(event as object)
 end sub
 
 function focusRetry() as boolean
-    if m.retryButton = invalid or not m.top.retryVisible then return false
+    if m.retryButton = invalid or not m.top.retryVisible or m.top.retrying then return false
     focused = applyRetryFocus()
     m.focusTimer.control = "stop"
     m.focusTimer.control = "start"
-    return focused or m.retryButton <> invalid
+    return focused
 end function
 
 function applyRetryFocus() as boolean
-    if m.retryButton = invalid or not m.top.retryVisible then return false
+    if m.retryButton = invalid or not m.top.retryVisible or m.top.retrying then return false
     m.top.setFocus(true)
     m.retryButton.setFocus(true)
     applyFocusColor(m.retryButton, true)
@@ -85,6 +108,7 @@ function applyRetryFocus() as boolean
 end function
 
 function focusInitialAction() as boolean
+    if m.top.retrying then return false
     if m.top.retryVisible then return focusRetry()
     if m.top.secondaryVisible
         m.secondaryButton.setFocus(true)
@@ -97,13 +121,15 @@ function focusInitialAction() as boolean
 end function
 
 sub onFocusTimerFired(event as object)
-    if m.top.visible and m.top.retryVisible and not m.retryButton.hasFocus() and not m.secondaryButton.hasFocus()
+    if m.top.visible and m.top.retryVisible and not m.top.retrying and not m.retryButton.hasFocus() and not m.secondaryButton.hasFocus()
         applyRetryFocus()
     end if
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
+    if m.top.retrying and (key = "OK" or key = "Select") then return true
     if not press or (key <> "left" and key <> "right") then return false
+    if m.top.retrying then return true
     m.focusTimer.control = "stop"
 
     hasRetry = m.top.retryVisible

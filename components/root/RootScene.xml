@@ -9,6 +9,7 @@
         <field id="overlayResult" type="assocarray" alwaysNotify="true" />
         <function name="showOverlay" />
         <function name="dismissOverlay" />
+        <function name="showDebugNetworkError" />
     </interface>
 
     <script type="text/brightscript" uri="../../utils/theme/GeneratedTheme.bs" />
@@ -45,7 +46,9 @@
         <SplashScreen id="splashScreen" />
         <OverlayHost id="overlayHost" />
         <ToastPresenter id="toastPresenter" />
+        <ErrorStatePanel id="globalErrorScreen" visible="false" retryVisible="true" secondaryVisible="false" />
         <Timer id="splashMinimumTimer" duration="5.0" repeat="false" />
+        <Timer id="retryLoaderTimer" duration="1.5" repeat="false" />
         <ConfigurationInitializerTask id="configurationTask" />
         <AppConfigFetchTask id="homeConfigurationTask" />
         <AuthenticationRestoreTask id="authenticationRestoreTask" />

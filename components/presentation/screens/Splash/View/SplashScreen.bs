@@ -1,16 +1,28 @@
+import "pkg:/utils/logging/Logger.bs"
 sub init()
     m.brand = m.top.findNode("brand")
     m.video = m.top.findNode("brandVideo")
-    m.loading = m.top.findNode("loading")
     m.error = m.top.findNode("error")
+    m.background = m.top.findNode("background")
+    m.brand.observeField("loadStatus", "onBrandLoadStatusChanged")
     m.top.observeField("splashConfig", "onSplashConfigChanged")
-    m.top.observeField("statusText", "onStatusTextChanged")
     m.top.observeField("errorText", "onErrorTextChanged")
+    applyTheme()
     if m.top.splashConfig <> invalid then configureSplash(m.top.splashConfig)
 end sub
 
-sub onStatusTextChanged(event as object)
-    if m.loading <> invalid then m.loading.text = event.getData()
+sub applyTheme()
+    theme = GetTheme()
+    if theme = invalid then return
+    if m.background <> invalid and theme.colors <> invalid
+        m.background.color = ThemeColor(theme.colors.background)
+    end if
+    if m.error <> invalid and theme.colors <> invalid
+        m.error.color = ThemeColor(theme.colors.textPrimary)
+    end if
+    if m.error <> invalid and theme.typography <> invalid and theme.typography.fonts <> invalid and theme.typography.sizes <> invalid
+        m.error.font = CreateThemeFont(theme.typography.fonts.regular, theme.typography.sizes.body)
+    end if
 end sub
 
 sub onErrorTextChanged(event as object)
@@ -26,7 +38,8 @@ end sub
 sub configureSplash(splashConfig as dynamic)
     if splashConfig = invalid or splashConfig.uri = invalid then return
     m.splashConfig = splashConfig
-
+    m.brand.visible = false
+    m.brand.uri = ""
     if splashConfig.type = "video"
         m.video.observeField("state", "onVideoStateChanged")
         content = CreateObject("roSGNode", "ContentNode")
@@ -43,6 +56,13 @@ sub configureSplash(splashConfig as dynamic)
     end if
 end sub
 
+sub onBrandLoadStatusChanged(event as object)
+    if event.getData() <> "failed" then return
+    m.brand.visible = false
+    m.brand.uri = ""
+    AppLogWarn("SplashScreen", "Splash image failed to load; continuing with the background")
+end sub
+
 sub onVideoStateChanged(event as object)
     state = event.getData()
     if state = "error"
@@ -51,6 +71,9 @@ sub onVideoStateChanged(event as object)
             m.video.visible = false
             m.brand.uri = m.splashConfig.fallbackImage
             m.brand.visible = true
+        else
+            m.video.visible = false
+            AppLogWarn("SplashScreen", "Splash video failed and no fallback image is configured")
         end if
     end if
 end sub

@@ -50,7 +50,6 @@ sub init()
     m.lifecycleDiagnostics = true
 #endif
     m.splashScreen.splashConfig = m.theme.splash
-    ' m.splashScreen.statusText = "Loading application configuration…"
     m.splashScreen.visible = true
     m.splashMinimumTimer.observeField("fire", "onSplashMinimumElapsed")
     m.splashMinimumTimer.control = "start"
@@ -71,7 +70,6 @@ end sub
 
 sub startConfiguration()
     if m.configurationTask = invalid then return
-    ' m.splashScreen.statusText = "Loading application configuration…"
     m.splashScreen.errorText = ""
     m.configurationRunPending = true
     AppLogInfo("RootScene", "Starting configuration request; task state=" + m.configurationTask.state)
@@ -141,7 +139,6 @@ sub showConfigurationFailure(message as string, retryAction = "CONFIG" as string
     m.pendingFailure = invalid
     m.splashScreen.visible = true
     m.splashScreen.errorText = ""
-    m.splashScreen.statusText = "Startup paused"
     m.errorRetryAction = retryAction
     m.homeMenuConfigured = false
     m.retryRequestSucceeded = false
@@ -282,7 +279,6 @@ sub startSecondAppConfiguration()
     end if
     if m.homeConfigurationTask = invalid then return
     m.homeConfigurationStarted = true
-    ' m.splashScreen.statusText = "Loading Home configuration..."
     m.splashScreen.errorText = ""
     m.homeConfigurationTask.configId = globalNode.resolvedConfig.configId
     m.homeConfigurationRunPending = true
@@ -668,6 +664,7 @@ end sub
 sub onThemeRevisionChanged()
     m.theme = GetTheme()
     applyTheme()
+    if m.splashScreen <> invalid then m.splashScreen.callFunc("applyTheme")
 end sub
 
 sub applyTheme()

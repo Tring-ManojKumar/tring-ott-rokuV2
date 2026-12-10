@@ -22,7 +22,7 @@ function resolveBuildConfiguration(cwd, options) {
     const defaults = readJson(defaultsPath, true);
     const architecture = options.architecture || defaults.architecture || "mvvm-clean";
     const market = architecture === "core" ? (defaults.coreMarket || "default") : (options.market || options.brand || defaults.defaultMarket || "default");
-    const environment = options.env || defaults.defaultEnvironment || "prod";
+    const environment = normalizeEnvironment(options.env || defaults.defaultEnvironment || "prod");
     const marketPath = path.resolve(cwd, "config/markets", `${market}.json`);
     const environmentPath = path.resolve(cwd, "config/environments", `${environment}.json`);
     const marketConfig = readJson(marketPath, false);
@@ -159,6 +159,22 @@ function resolveUrlEnvironments(api, environment) {
                 delete section[name];
         }
     }
+}
+function normalizeEnvironment(environment) {
+    const value = String(environment).trim().toLowerCase();
+    const aliases = {
+        dev: "dev",
+        development: "dev",
+        stage: "stage",
+        staging: "stage",
+        prod: "prod",
+        production: "prod",
+    };
+    const normalized = aliases[value];
+    if (!normalized) {
+        throw new Error(`Unsupported build environment "${environment}". Use dev, stage, or prod.`);
+    }
+    return normalized;
 }
 function validateResolvedConfiguration(cwd, configuration, marketPath, environmentPath) {
     if (!fs.existsSync(path.resolve(cwd, configuration.assetsRoot))) {

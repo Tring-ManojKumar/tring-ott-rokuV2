@@ -3,6 +3,7 @@ import "pkg:/data/configuration/ConfigurationParser.bs"
 import "pkg:/services/ConfigurationService.bs"
 import "pkg:/data/api/ApiResult.bs"
 import "pkg:/source/rokuCore/ConfigurationProvider.bs"
+import "pkg:/utils/logging/Logger.bs"
 
 namespace DataLayer
     class ConfigurationRepositoryImpl extends Domain.ConfigurationRepository
@@ -37,13 +38,16 @@ namespace DataLayer
             selectedResult = m.parser.selectRemoteConfiguration(remoteResponse, buildType)
             if selectedResult = invalid or not selectedResult.ok then return selectedResult
             remoteConfiguration = selectedResult.data.selected
+            AppLogInfo("Configuration", "Packaged environment=" + buildType + "; Firebase entry=" + selectedResult.data.key)
 
             configId = constants.API.CONFIG_ID.ToStr()
             if remoteConfiguration.jwplayer <> invalid and m.parser.isValidString(remoteConfiguration.jwplayer.config_id)
                 configId = remoteConfiguration.jwplayer.config_id
             end if
+            AppLogInfo("Configuration", "Resolved JW App Config ID=" + configId)
             environmentResult = m.parser.resolveEnvironment(remoteConfiguration, buildType)
             if environmentResult = invalid or not environmentResult.ok then return environmentResult
+            AppLogInfo("Configuration", "Effective runtime environment=" + environmentResult.data)
 
             appConfigResult = m.service.getAppConfig(configId)
             if appConfigResult = invalid or not appConfigResult.ok then return appConfigResult

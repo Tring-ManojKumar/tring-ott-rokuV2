@@ -148,6 +148,41 @@ and execute the Rooibos suite on a Roku device. That command requires a
 reachable device and its password, supplied with `--host` and `--password` or
 the `ROKU_HOST` and `ROKU_PASSWORD` environment variables (including `.env`).
 
+## Build environments and API routing
+
+Build a market for DEV, STAGE, or PROD with `npm run build:<market>:dev`,
+`npm run build:<market>:stage`, or `npm run build:<market>`. For a one-off
+build, pass the values directly, for example
+`npx bsc --market=tringplay --env=dev`. The package default is PROD. The build
+plugin reads `config/environments/<env>.json`, merges it with the market
+configuration, writes the selected `environment` into packaged
+`pkg:/config/config.json`, resolves environment URL maps, and names the output
+`out/roku-<market>-<env>.zip`.
+
+At launch, `ConfigurationRepositoryImpl.initialize()` reads that packaged
+environment and market constants, then `ConfigurationService.fetchRemoteConfig()`
+fetches Firebase Remote Config. `ConfigurationParser.selectRemoteConfiguration()`
+selects `global_remote_config_dev` for DEV, `global_remote_config_staging` for
+STAGE (falling back to `global_remote_config_test`), and `global_remote_config`
+for PROD. The selected `common.environment_type` becomes the runtime environment
+when present; otherwise the packaged build environment is retained.
+
+The selected Firebase entry's `jwplayer.config_id` overrides the market's
+packaged `API.CONFIG_ID`. `ConfigurationService.getAppConfig()` substitutes
+that ID into the config endpoint and fetches the App Config JSON. Home maps its
+configured sections and content IDs from that App Config to the packaged
+`playListUrl` endpoint; the fetched playlists supply the media items used by
+playback. DEV and STAGE resolve auth, QR, and subscription URL maps to their
+`sandBox` values; PROD resolves them to `prod`. The JW content host also resolves
+from the same environment map, though both configured JW hosts currently point
+to `https://cdn.jwplayer.com`. The runtime log reports packaged environment,
+Firebase entry, effective runtime environment, and final JW App Config ID.
+
+Available DEV build scripts are provided for each configured market. Remote
+Config must contain the matching Firebase entry for that package; an absent
+required entry fails startup rather than switching to a different environment,
+except for the documented STAGE-to-TEST fallback.
+
 Roku package URIs are rooted at the package directory. Market source configs
 may use paths such as `pkg:/assets/blive/images/Roku.png`; build output rewrites
 these to match the flattened package paths, such as `pkg:/assets/images/Roku.png`

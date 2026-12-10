@@ -23,6 +23,12 @@
       "group": "build"
     },
     {
+      "label": "build:tringplay:dev",
+      "command": "npm run build:tringplay:dev",
+      "type": "shell",
+      "group": "build"
+    },
+    {
       "label": "build:ksl",
       "command": "npm run build:ksl",
       "type": "shell",

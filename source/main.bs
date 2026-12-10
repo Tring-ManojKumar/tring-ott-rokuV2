@@ -1,12 +1,12 @@
 import "pkg:/utils/logging/Logger.bs"
 import "pkg:/source/rokuCore/GlobalConfigurationManager.bs"
 
-sub Main()
+sub main()
 
     screen = CreateObject("roSGScreen")
     m.port = CreateObject("roMessagePort")
     screen.setMessagePort(m.port)
-    RokuCore.InitializeGlobalConfiguration(screen.getGlobalNode())
+    RokuCore.initializeGlobalConfiguration(screen.getGlobalNode())
     scene = screen.CreateScene("RootScene")
     screen.show()
     scene.observeField("appExit", m.port)

@@ -13,7 +13,7 @@ import "pkg:/data/repositories/StartupStateRepositoryImpl.bs"
 import "pkg:/data/api/NetworkStatus.bs"
 
 sub init()
-    AppLogInfo("RootScene", "Initialization started")
+    appLogInfo("RootScene", "Initialization started")
     m.sceneBackground = m.top.findNode("sceneBackground")
     m.top.backExitsScene = false
     m.navigationHost = m.top.findNode("navigationHost")
@@ -41,11 +41,11 @@ sub init()
     m.registryDiagnosticBackground = m.top.findNode("registryDiagnosticBackground")
     m.registryDiagnostic = m.top.findNode("registryDiagnostic")
     m.readinessObservedScreen = invalid
-    m.theme = GetTheme()
+    m.theme = getTheme()
     m.global.observeField("themeRevision", "onThemeRevisionChanged")
     globalNode = GetGlobalAA()
-    globalNode.flags = RokuCore.GetMarketFlags()
-    RokuCore.InitializeLocalization(globalNode)
+    globalNode.flags = RokuCore.getMarketFlags()
+    RokuCore.initializeLocalization(globalNode)
     applyTheme()
     m.framework = new RokuMvvmClean.Framework()
     m.navigationEvents = new NavigationEvents()
@@ -76,7 +76,7 @@ sub startConfiguration()
     if m.configurationTask = invalid then return
     m.splashScreen.errorText = ""
     m.configurationRunPending = true
-    AppLogInfo("RootScene", "Starting configuration request; task state=" + m.configurationTask.state)
+    appLogInfo("RootScene", "Starting configuration request; task state=" + m.configurationTask.state)
     advanceConfigurationTask()
 end sub
 
@@ -112,18 +112,18 @@ end sub
 
 sub onConfigurationStateChanged(event as object)
     state = event.getData()
-    AppLogInfo("RootScene", "Configuration request state=" + state)
+    appLogInfo("RootScene", "Configuration request state=" + state)
     if state = "SUCCESS"
         globalNode = GetGlobalAA()
-        if not RokuCore.SaveInitialConfiguration(globalNode, m.configurationTask.result)
-            RokuCore.SetConfigurationFailure(globalNode, { message: "Configuration result could not be applied." })
+        if not RokuCore.saveInitialConfiguration(globalNode, m.configurationTask.result)
+            RokuCore.setConfigurationFailure(globalNode, { message: "Configuration result could not be applied." })
             showConfigurationFailure("Application configuration could not be initialized.")
             return
         end if
         if not m.globalErrorScreen.retrying then clearConfigurationFailure()
         m.retryRequestSucceeded = true
         initializeRemoteTheme(globalNode)
-        m.theme = GetTheme()
+        m.theme = getTheme()
         applyTheme()
         blockReason = getStartupBlockReason(globalNode.resolvedConfig)
         if blockReason <> ""
@@ -141,7 +141,7 @@ sub onConfigurationStateChanged(event as object)
     else if state = "ERROR" or state = "OFFLINE"
         message = m.configurationTask.errorMessage
         if message = invalid or message = "" then message = "Application configuration could not be loaded."
-        RokuCore.SetConfigurationFailure(GetGlobalAA(), m.configurationTask.errorResult)
+        RokuCore.setConfigurationFailure(GetGlobalAA(), m.configurationTask.errorResult)
         showConfigurationFailure(message, "CONFIG", m.configurationTask.errorResult, state = "OFFLINE")
     end if
 end sub
@@ -174,7 +174,7 @@ function getStartupBlockReason(resolvedConfig as dynamic) as string
     if resolvedConfig = invalid then return ""
     common = resolvedConfig.common
     platforms = resolvedConfig.platforms
-    if not RokuCore.IsConfigurationAssociativeArray(common) or not RokuCore.IsConfigurationAssociativeArray(platforms)
+    if not RokuCore.isConfigurationAssociativeArray(common) or not RokuCore.isConfigurationAssociativeArray(platforms)
         return "INACTIVE_CLIENT"
     end if
     if not isConfiguredTrue(common.is_client_active) or not isConfiguredTrue(platforms.is_client_active)
@@ -202,7 +202,7 @@ sub showBlockScreen(reason as string)
     m.blockScreen.callFunc("focusInitialAction")
     m.globalErrorScreen.retrying = false
     m.globalErrorScreen.message = ""
-    HideSplash()
+    hideSplash()
 end sub
 
 sub onBlockScreenRetryRequested(event as object)
@@ -213,7 +213,7 @@ sub onBlockScreenRetryRequested(event as object)
 end sub
 
 sub onBlockScreenExitRequested(event as object)
-    AppLogInfo("RootScene", "BlockScreen requested app exit")
+    appLogInfo("RootScene", "BlockScreen requested app exit")
     m.top.appExit = true
 end sub
 
@@ -239,11 +239,11 @@ sub onGlobalErrorRetryRequested(event as object)
     m.retryLoaderTimer.control = "stop"
     m.retryLoaderTimer.control = "start"
     m.top.setFocus(true)
-    AppLogInfo("RootScene", "Retry requested: " + m.errorRetryAction)
+    appLogInfo("RootScene", "Retry requested: " + m.errorRetryAction)
     status = new DataLayer.NetworkStatus()
     if not status.isOnline(true)
         ' V1 behavior: confirm real internet first; when offline, show the loader for the minimum time then the error again.
-        AppLogInfo("RootScene", "Retry skipped: no internet connection")
+        appLogInfo("RootScene", "Retry skipped: no internet connection")
         m.pendingFailure = { message: m.globalErrorScreen.message, retryAction: m.errorRetryAction, errorResult: invalid, isOffline: true }
         return
     end if
@@ -264,7 +264,7 @@ sub startHomeConfigurationRetry()
     m.homeConfigurationStarted = true
     m.homeConfigurationTask.configId = globalNode.resolvedConfig.configId.ToStr()
     m.homeConfigurationRunPending = true
-    AppLogInfo("RootScene", "Retrying Home configuration request; task state=" + m.homeConfigurationTask.state)
+    appLogInfo("RootScene", "Retrying Home configuration request; task state=" + m.homeConfigurationTask.state)
     advanceHomeConfigurationTask()
 end sub
 
@@ -283,10 +283,10 @@ sub beginPostConfigurationFlow()
 end sub
 
 sub initializeApplicationNavigation(initialRoute as string, initialParams = invalid as dynamic)
-    navigationConfig = AppNavigationConfig.GetConfig()
+    navigationConfig = AppNavigationConfig.getConfig()
     initialized = m.framework.initialize({ root: m.navigationHost, initialRoute: initialRoute, initialParams: initialParams, routes: navigationConfig.routes, theme: m.theme, lifecycleDiagnostics: m.lifecycleDiagnostics })
     if not initialized
-        AppLogError("RootScene", "Framework navigation initialization failed: " + m.framework.getLastError())
+        appLogError("RootScene", "Framework navigation initialization failed: " + m.framework.getLastError())
         showConfigurationFailure("Application navigation could not be initialized.")
         return
     end if
@@ -305,14 +305,14 @@ sub onAuthenticationRestoreStateChanged(event as object)
     globalNode = GetGlobalAA()
     if state = "RESTORED"
         m.authenticationRestoreCompleted = true
-        RokuCore.SetAuthenticatedState(globalNode, m.authenticationRestoreTask.session)
+        RokuCore.setAuthenticatedState(globalNode, m.authenticationRestoreTask.session)
         startSecondAppConfiguration()
     else if state = "NO_SESSION"
         m.authenticationRestoreCompleted = true
         routeUnpersistedAuthentication(globalNode)
     else if state = "EXPIRED"
         m.authenticationRestoreCompleted = true
-        RokuCore.SetConfigurationStatus(globalNode, "AUTHENTICATION_EXPIRED")
+        RokuCore.setConfigurationStatus(globalNode, "AUTHENTICATION_EXPIRED")
         routeUnpersistedAuthentication(globalNode)
     end if
 end sub
@@ -347,29 +347,29 @@ sub startSecondAppConfiguration()
     m.splashScreen.errorText = ""
     m.homeConfigurationTask.configId = globalNode.resolvedConfig.configId
     m.homeConfigurationRunPending = true
-    AppLogInfo("RootScene", "Starting Home configuration request; task state=" + m.homeConfigurationTask.state)
+    appLogInfo("RootScene", "Starting Home configuration request; task state=" + m.homeConfigurationTask.state)
     advanceHomeConfigurationTask()
 end sub
 
 sub onHomeConfigurationStateChanged(event as object)
     state = event.getData()
-    AppLogInfo("RootScene", "Home configuration request state=" + state)
+    appLogInfo("RootScene", "Home configuration request state=" + state)
     if state = "ERROR" or state = "OFFLINE"
         m.homeConfigurationStarted = false
         message = m.homeConfigurationTask.errorMessage
         if message = invalid or message = "" then message = "Home configuration could not be loaded."
-        RokuCore.SetConfigurationStatus(GetGlobalAA(), "HOME_CONFIG_FAILED", { message: message })
+        RokuCore.setConfigurationStatus(GetGlobalAA(), "HOME_CONFIG_FAILED", { message: message })
         showConfigurationFailure(message, "HOME_CONFIG", m.homeConfigurationTask.errorResult, state = "OFFLINE")
         return
     end if
     if state <> "SUCCESS" then return
     globalNode = GetGlobalAA()
-    if not RokuCore.SaveHomeConfiguration(globalNode, m.homeConfigurationTask.result)
+    if not RokuCore.saveHomeConfiguration(globalNode, m.homeConfigurationTask.result)
         m.homeConfigurationStarted = false
         showConfigurationFailure("The Home application configuration could not be saved.", "HOME_CONFIG")
         return
     end if
-    RokuCore.SetConfigurationStatus(globalNode, "READY")
+    RokuCore.setConfigurationStatus(globalNode, "READY")
     m.retryRequestSucceeded = true
     handled = routeToHome()
     if not handled
@@ -391,7 +391,7 @@ sub configureActiveHomeMenu()
     if menuBar = invalid then return
     globalNode = GetGlobalAA()
     if globalNode = invalid or globalNode.appConfig = invalid
-        AppLogError("RootScene", "Cannot configure Home menu because app configuration is unavailable")
+        appLogError("RootScene", "Cannot configure Home menu because app configuration is unavailable")
         return
     end if
     menuBar.selectedRoute = AppRoutes.HOME
@@ -405,7 +405,7 @@ function isAuthenticationEnabled(resolved as dynamic) as boolean
     authentication = resolved.authentication
     if authentication = invalid then authentication = {}
     if platforms <> invalid and platforms.build_version <> invalid and platforms.build_version.version <> invalid
-        version = RokuCore.GetAppBuildVersion()
+        version = RokuCore.getAppBuildVersion()
         if version <> "" and Val(version) = Val(platforms.build_version.version.ToStr())
             return platforms.build_version.is_authentication_enabled = true
         end if
@@ -427,11 +427,11 @@ sub routeUnpersistedAuthentication(resolvedNode as dynamic)
     showText = "false"
     if decision.shouldShow then showText = "true"
     projectId = ""
-    AppLogInfo("Rootscene", FormatJson(resolvedNode.constants))
+    appLogInfo("Rootscene", FormatJson(resolvedNode.constants))
     if resolvedNode.constants <> invalid and resolvedNode.constants.REMOTE_CONFIG <> invalid and resolvedNode.constants.REMOTE_CONFIG.PROJECT_ID <> invalid
         projectId = resolvedNode.constants.REMOTE_CONFIG.PROJECT_ID.ToStr()
     end if
-    AppLogInfo("RootScene", "Onboarding decision configId=" + decision.configId + " firebaseProject=" + projectId + " enabled=" + enabledText + " completed=" + completedText + " slideCount=" + decision.slides.Count().ToStr() + " show=" + showText)
+    appLogInfo("RootScene", "Onboarding decision configId=" + decision.configId + " firebaseProject=" + projectId + " enabled=" + enabledText + " completed=" + completedText + " slideCount=" + decision.slides.Count().ToStr() + " show=" + showText)
 
     if decision.shouldShow
         firebaseTheme = {}
@@ -451,7 +451,7 @@ sub routeUnpersistedAuthentication(resolvedNode as dynamic)
     end if
 
     if not isAuthenticationEnabled(resolvedNode.resolvedConfig)
-        RokuCore.SetGuestAuthenticationState(resolvedNode)
+        RokuCore.setGuestAuthenticationState(resolvedNode)
         startSecondAppConfiguration()
         return
     end if
@@ -460,7 +460,7 @@ sub routeUnpersistedAuthentication(resolvedNode as dynamic)
     allowGuest = isGuestModeEnabled(resolvedNode.resolvedConfig)
     allowSignIn = true
     allowSignUp = canShowSignUpButton(resolvedNode.resolvedConfig)
-    RokuCore.SetConfigurationStatus(resolvedNode, "AUTHENTICATION_REQUIRED")
+    RokuCore.setConfigurationStatus(resolvedNode, "AUTHENTICATION_REQUIRED")
     handled = m.framework.replace(AppRoutes.LOGIN_DECIDER, {
         allowQr: allowQr
         allowGuest: allowGuest
@@ -486,7 +486,7 @@ end function
 sub onAnalyticsEventChanged(event as object)
     analyticsEvent = event.getData()
     if analyticsEvent = invalid then return
-    AppLogInfo("RootScene", "Analytics event received: " + FormatJson(analyticsEvent))
+    appLogInfo("RootScene", "Analytics event received: " + FormatJson(analyticsEvent))
 end sub
 
 function canShowSignUpButton(resolved as dynamic) as boolean
@@ -494,7 +494,7 @@ function canShowSignUpButton(resolved as dynamic) as boolean
     platforms = resolved.platforms
     if platforms <> invalid and platforms.build_version <> invalid
         configuredVersion = platforms.build_version.version
-        localVersion = RokuCore.GetAppBuildVersion()
+        localVersion = RokuCore.getAppBuildVersion()
         if configuredVersion <> invalid and localVersion <> "" and Val(configuredVersion.ToStr()) = Val(localVersion)
             if platforms.build_version.can_show_signup_button <> invalid
                 return platforms.build_version.can_show_signup_button = true
@@ -515,7 +515,7 @@ function isQrAuthenticationEnabled(resolved as dynamic) as boolean
     if platforms <> invalid and platforms.build_version <> invalid
         buildVersion = platforms.build_version
         if buildVersion.is_qr_authentication_enabled <> invalid
-            version = RokuCore.GetAppBuildVersion()
+            version = RokuCore.getAppBuildVersion()
             if version <> "" and buildVersion.version <> invalid and Val(version) = Val(buildVersion.version.ToStr())
                 return buildVersion.is_qr_authentication_enabled = true
             end if
@@ -562,18 +562,18 @@ sub onRoutedScreenReadyChanged(event as object)
     ' reference can otherwise misattribute a queued callback after navigation.
     screen = event.getRoSGNode()
     activeScreen = m.framework.getCurrentScreen()
-    if not RokuCore.IsCurrentScreenReady(screen, m.readinessObservedScreen, activeScreen, event.getData()) then return
+    if not RokuCore.isCurrentScreenReady(screen, m.readinessObservedScreen, activeScreen, event.getData()) then return
     notifyScreenReady(screen)
 end sub
 
 sub notifyScreenReady(screen as dynamic)
     if screen = invalid then return
-    AppLogInfo("RootScene", "Screen ready: " + screen.subtype())
+    appLogInfo("RootScene", "Screen ready: " + screen.subtype())
     if not m.initialScreenReady and (screen.isSameNode(m.homeScreen) or isSplashDismissalRoute())
         m.initialScreenReady = true
-        AppLogInfo("RootScene", "Initial user-facing route is ready; allowing splash to dismiss")
+        appLogInfo("RootScene", "Initial user-facing route is ready; allowing splash to dismiss")
     end if
-    HideSplash()
+    hideSplash()
     m.framework.onActiveScreenReady(screen)
 end sub
 
@@ -586,10 +586,10 @@ end function
 
 sub onSplashMinimumElapsed(event as object)
     m.splashMinimumElapsed = true
-    HideSplash()
+    hideSplash()
 end sub
 
-sub HideSplash()
+sub hideSplash()
     if m.initialScreenReady and m.splashMinimumElapsed
         m.splashScreen.visible = false
         if m.globalErrorScreen.visible and m.globalErrorScreen.retrying and m.retryRequestSucceeded and isSplashDismissalRoute()
@@ -601,9 +601,9 @@ sub HideSplash()
             clearConfigurationFailure()
             if screen.hasField("frameworkSupportsInitialFocus") and screen.frameworkSupportsInitialFocus
                 focused = screen.callFunc("setInitialFocus")
-                if not focused then AppLogWarn("RootScene", "Could not restore focus after startup retry")
+                if not focused then appLogWarn("RootScene", "Could not restore focus after startup retry")
             end if
-            AppLogInfo("RootScene", "Startup retry completed; active screen revealed")
+            appLogInfo("RootScene", "Startup retry completed; active screen revealed")
         end if
     end if
 end sub
@@ -615,7 +615,7 @@ sub onNavigationEventChanged(event as object)
         return
     end if
     handled = m.framework.handleEvent(navigationEvent)
-    if not handled then AppLogError("RootScene", "Navigation event was rejected: " + m.framework.getLastError())
+    if not handled then appLogError("RootScene", "Navigation event was rejected: " + m.framework.getLastError())
     if handled
         m.overlayHost.callFunc("dismissOverlay", false)
         observeActiveScreenReadiness()
@@ -691,10 +691,10 @@ function onKeyEvent(key as string, press as boolean) as boolean
 #if isRegistryDiagnosticBuild
     if press and key = "info"
         if m.registryDiagnostic = invalid or m.registryDiagnosticBackground = invalid
-            AppLogWarn("RootScene", "Registry diagnostic UI is not present in this scene")
+            appLogWarn("RootScene", "Registry diagnostic UI is not present in this scene")
             return false
         end if
-        m.registryDiagnostic.text = RunRegistryDiagnostic()
+        m.registryDiagnostic.text = runRegistryDiagnostic()
         m.registryDiagnosticBackground.visible = true
         m.registryDiagnostic.visible = true
         return true
@@ -707,7 +707,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
             languageChoices = []
             if m.theme <> invalid and m.theme.languages <> invalid then languageChoices = m.theme.languages
             handled = m.framework.navigate(AppRoutes.SETTINGS, { languages: languageChoices })
-            if not handled then AppLogError("RootScene", "Could not open Settings from Options key: " + m.framework.getLastError())
+            if not handled then appLogError("RootScene", "Could not open Settings from Options key: " + m.framework.getLastError())
             if handled then observeActiveScreenReadiness()
             return handled
         end if
@@ -724,13 +724,13 @@ sub initializeRemoteTheme(globalNode as dynamic)
     if resolved <> invalid
         remote = resolved.remote
     end if
-    if not RokuCore.InitializeThemeFromRemoteConfig(globalNode, remote, GetTheme())
-        AppLogError("RootScene", "Could not initialize remote theme; retaining compiled market colors")
+    if not RokuCore.initializeThemeFromRemoteConfig(globalNode, remote, getTheme())
+        appLogError("RootScene", "Could not initialize remote theme; retaining compiled market colors")
     end if
 end sub
 
 sub onThemeRevisionChanged()
-    m.theme = GetTheme()
+    m.theme = getTheme()
     applyTheme()
     if m.splashScreen <> invalid then m.splashScreen.callFunc("applyTheme")
     if m.blockScreen <> invalid then m.blockScreen.callFunc("applyTheme")
@@ -739,5 +739,5 @@ end sub
 sub applyTheme()
     if m.theme = invalid or m.theme.colors = invalid or m.sceneBackground = invalid then return
     colors = m.theme.colors
-    if colors.background <> invalid then m.sceneBackground.color = ThemeColor(colors.background)
+    if colors.background <> invalid then m.sceneBackground.color = themeColor(colors.background)
 end sub

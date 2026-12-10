@@ -1,7 +1,7 @@
 import "pkg:/utils/theme/Colors.bs"
 
-function GetBadgeTheme(theme as object, variant as string) as object
-    colors = GetThemeColors(theme)
+function getBadgeTheme(theme as object, variant as string) as object
+    colors = getThemeColors(theme)
     configured = invalid
     if theme <> invalid
         if theme.components <> invalid
@@ -26,9 +26,9 @@ function GetBadgeTheme(theme as object, variant as string) as object
         if configured.borderWidth <> invalid then borderWidth = configured.borderWidth
     end if
     return {
-        background: ThemeColor(colors[backgroundName])
-        text: ThemeColor(colors[textName])
-        border: ThemeColor(colors[borderName])
+        background: themeColor(colors[backgroundName])
+        text: themeColor(colors[textName])
+        border: themeColor(colors[borderName])
         borderWidth: borderWidth
         size: theme.typography.sizes.caption
         font: theme.typography.fonts.medium

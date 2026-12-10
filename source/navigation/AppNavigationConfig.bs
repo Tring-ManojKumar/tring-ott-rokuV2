@@ -3,7 +3,7 @@ import "pkg:/source/navigation/AppRoutes.bs"
 ' Application-owned mapping from stable route identifiers to SceneGraph component types.
 ' Core remains responsible for validating and resolving this map.
 namespace AppNavigationConfig
-    function GetConfig() as object
+    function getConfig() as object
         routes = {}
         routes[AppRoutes.HOME] = "HomeScreen"
         routes[AppRoutes.ONBOARDING] = "OnboardingScreen"

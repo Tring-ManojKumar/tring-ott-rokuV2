@@ -128,7 +128,7 @@ sub updateButton()
     ' White base so the gradient isn't multiplied by a tint
     if hasGradient then m.effectBackground.color = &hFFFFFFFF else m.effectBackground.color = bgColor
 
-    effectApplied = ApplyNodeEffect(m.effectBackground, radius, borderW, borderCol, colors, gradientStops, gradientStyle, gradientAngle)
+    effectApplied = ApplyVisualNodeEffect(m.effectBackground, radius, borderW, borderCol, colors, gradientStops, gradientStyle, gradientAngle)
     m.effectBackground.visible = effectApplied
     m.backgroundMask.visible = not effectApplied
 

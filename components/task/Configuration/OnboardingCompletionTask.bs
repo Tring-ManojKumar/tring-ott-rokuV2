@@ -9,7 +9,7 @@ sub execute()
     m.top.requestState = "LOADING"
     configId = m.top.configId
     if configId = invalid or configId.Trim() = ""
-        AppLogWarn("OnboardingCompletionTask", "Config ID is missing; completing without a Registry seen marker.")
+        appLogWarn("OnboardingCompletionTask", "Config ID is missing; completing without a Registry seen marker.")
         m.top.completed = true
         m.top.requestState = "SUCCESS"
         return

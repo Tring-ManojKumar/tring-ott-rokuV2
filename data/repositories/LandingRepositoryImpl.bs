@@ -28,8 +28,8 @@ namespace DataLayer
             sections = []
             firstFailure = invalid
             for each configuration in configured
-                endpoint = RokuCore.GetApiEndpoint("playlist")
-                baseUrl = RokuCore.GetApiBaseUrl("content")
+                endpoint = RokuCore.getApiEndpoint("playlist")
+                baseUrl = RokuCore.getApiBaseUrl("content")
                 if endpoint = invalid or baseUrl = invalid
                     return errors.failure("CONFIGURATION", "Home playlist endpoint or content base URL is missing")
                 end if

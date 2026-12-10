@@ -1,12 +1,12 @@
 import "pkg:/source/rokuCore/ConfigurationProvider.bs"
 
-function GetIconPath(logicalKey as string) as dynamic
-    return RokuCore.GetAssetPath("icons", logicalKey)
+function getIconPath(logicalKey as string) as dynamic
+    return RokuCore.getAssetPath("icons", logicalKey)
 end function
 
-function GetIcons(config as object) as object
+function getIcons(config as object) as object
 
-     theme = GetTheme()
+     theme = getTheme()
 
     if theme = invalid or theme.icons = invalid
         return {}

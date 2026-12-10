@@ -18,7 +18,7 @@ sub execute()
         m.top.errorMessage = "Unable to initialize application configuration."
         if result <> invalid
             m.top.errorMessage = result.userMessage
-            if result.technicalMessage <> "" then AppLogError("ConfigurationTask", result.technicalMessage)
+            if result.technicalMessage <> "" then appLogError("ConfigurationTask", result.technicalMessage)
             if result.category = "OFFLINE"
                 m.top.requestState = "OFFLINE"
             else

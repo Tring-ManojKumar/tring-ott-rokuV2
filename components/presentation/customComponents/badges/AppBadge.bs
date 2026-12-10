@@ -22,7 +22,7 @@ sub updateBadge(event = invalid as dynamic)
     m.background.width = m.top.width
     m.background.height = m.top.height
     m.background.color = backgroundColor
-    ApplyNodeEffect(m.background, radius, borderWidth, borderColor, invalid, invalid, "none", 0)
+    ApplyVisualNodeEffect(m.background, radius, borderWidth, borderColor, invalid, invalid, "none", 0)
 
     horizontalPadding = theme.spacing.badgeHorizontal
     verticalPadding = theme.spacing.badgeVertical

@@ -2,13 +2,13 @@ import "pkg:/utils/theme/GeneratedTheme.bs"
 import "pkg:/utils/theme/DesignTokens.bs"
 import "pkg:/source/rokuCore/theme/ThemeProvider.bs"
 
-function GetTheme() as object
-    theme = mergeThemeDefaults(GetDesignTokenDefaults(), GetCompiledTheme())
+function getTheme() as object
+    theme = mergeThemeDefaults(getDesignTokenDefaults(), getCompiledTheme())
     if theme.theme <> invalid then theme = theme.theme
     if m.global <> invalid and m.global.remoteThemeOverrideActive = true and isThemeAA(m.global.color)
-        paletteColors = RokuCore.MapLegacyThemePaletteToTokens(m.global.color)
+        paletteColors = RokuCore.mapLegacyThemePaletteToTokens(m.global.color)
         if paletteColors.Count() > 0 then theme = mergeThemeDefaults(theme, { colors: paletteColors })
-        if RokuCore.IsThemeColorString(m.global.color.primary)
+        if RokuCore.isThemeColorString(m.global.color.primary)
             if theme.gradients = invalid then theme.gradients = {}
             if theme.gradients.primary = invalid then theme.gradients.primary = { style: "linear", angle: 90 }
             theme.gradients.primary.colors = [m.global.color.primary, m.global.color.primary]
@@ -27,8 +27,8 @@ function GetTheme() as object
     return theme
 end function
 
-function GetDefaultTheme() as object
-    return GetCompiledTheme()
+function getDefaultTheme() as object
+    return getCompiledTheme()
 end function
 
 function mergeThemeDefaults(defaults as dynamic, overrides as dynamic) as object

@@ -1,4 +1,4 @@
-function GetThemeColors(theme as object) as object
+function getThemeColors(theme as object) as object
 
     if theme = invalid or theme.colors = invalid
         return {}
@@ -8,7 +8,7 @@ function GetThemeColors(theme as object) as object
 
 end function
 
-function ThemeColor(value as dynamic) as integer
+function themeColor(value as dynamic) as integer
     if value = invalid then return &hFFFFFFFF
 
     valueType = LCase(type(value))

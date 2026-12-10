@@ -15,12 +15,12 @@ sub execute()
         authService = new DataLayer.AuthService(api, m.global)
         profile = authService.getAccountDetails()
         if profile <> invalid and profile.ok
-            RokuCore.SetAccountProfile(m.global, profile.data)
+            RokuCore.setAccountProfile(m.global, profile.data)
         end if
         if authService.getProvider() = "cleeng"
             subscriptions = authService.getSubscriptions()
             if subscriptions <> invalid and subscriptions.ok
-                RokuCore.SetSubscriptionState(m.global, subscriptions.data)
+                RokuCore.setSubscriptionState(m.global, subscriptions.data)
             end if
         end if
     end if

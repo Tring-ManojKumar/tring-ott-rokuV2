@@ -1,9 +1,9 @@
-function ApplyNodeEffect(target as object, radius as float, borderWidth as float, borderColor as integer, gradientColors as dynamic, gradientStops as dynamic, gradientStyle as string, gradientAngle as float) as boolean
+function applyVisualNodeEffect(target as object, radius as float, borderWidth as float, borderColor as integer, gradientColors as dynamic, gradientStops as dynamic, gradientStyle as string, gradientAngle as float) as boolean
     if target = invalid then return false
     if not target.hasField("effect") then return false
 
     ' Effect nodes exist from Roku OS 16; check once per component
-    if m.effectPlatformOk = invalid then m.effectPlatformOk = CheckEffectPlatform()
+    if m.effectPlatformOk = invalid then m.effectPlatformOk = checkEffectPlatform()
     if not m.effectPlatformOk
         target.effect = invalid
         return false
@@ -36,7 +36,7 @@ function ApplyNodeEffect(target as object, radius as float, borderWidth as float
     end if
 
     if hasGradient
-        effect.gradientColors = ToEffectColors(gradientColors)
+        effect.gradientColors = toEffectColors(gradientColors)
         effect.gradientStyle = gradientStyle
         effect.gradientAngle = gradientAngle
         effect.gradientFillContent = true
@@ -56,19 +56,19 @@ function ApplyNodeEffect(target as object, radius as float, borderWidth as float
     return true
 end function
 
-function ToEffectColors(values as object) as object
+function toEffectColors(values as object) as object
     result = []
     for each value in values
         if type(value) = "Integer"
             result.push(value)
         else
-            result.push(ThemeColor(value.toStr()))
+            result.push(themeColor(value.toStr()))
         end if
     end for
     return result
 end function
 
-function CheckEffectPlatform() as boolean
+function checkEffectPlatform() as boolean
     osVersion = CreateObject("roDeviceInfo").GetOSVersion()
     if osVersion = invalid then return false
     if osVersion.major = invalid then return false

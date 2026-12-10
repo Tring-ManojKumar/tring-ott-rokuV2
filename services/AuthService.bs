@@ -121,7 +121,7 @@ class AuthService
         end if
         headers = m.api.buildAuthorizationHeaders(m.getGlobalNode())
         if headers = invalid then return m.success({})
-        baseUrl = RokuCore.ResolveEnvironmentBaseUrl(bases[provider], m.getEnvironment())
+        baseUrl = RokuCore.resolveEnvironmentBaseUrl(bases[provider], m.getEnvironment())
         if baseUrl = invalid then return m.failure("CONFIGURATION", "Logout base URL is unavailable")
         url = baseUrl.ToStr() + endpoints.logoutUrl.ToStr()
         return m.api.get(url, invalid, headers)
@@ -138,7 +138,7 @@ class AuthService
         if endpoint = invalid or endpoint.ToStr() = ""
             return m.failure("CONFIGURATION", "Account profile endpoint is unavailable")
         end if
-        baseUrl = RokuCore.ResolveEnvironmentBaseUrl(bases[provider], m.getEnvironment())
+        baseUrl = RokuCore.resolveEnvironmentBaseUrl(bases[provider], m.getEnvironment())
         if baseUrl = invalid then return m.failure("CONFIGURATION", "Account base URL is unavailable")
         url = baseUrl.ToStr() + endpoint.ToStr()
         if provider = "cleeng"
@@ -154,7 +154,7 @@ class AuthService
     function getSubscriptions() as object
         provider = m.getProvider()
         endpoints = m.getEndpoints(provider)
-        subscriptionBases = RokuCore.GetApiConfiguration().subscriptionBaseUrls
+        subscriptionBases = RokuCore.getApiConfiguration().subscriptionBaseUrls
         authBases = m.getAuthBases()
         if endpoints = invalid then return m.failure("CONFIGURATION", "Subscription endpoints are unavailable")
         endpoint = endpoints.subscriptions
@@ -163,9 +163,9 @@ class AuthService
         end if
         baseUrl = invalid
         if subscriptionBases <> invalid and subscriptionBases[provider] <> invalid
-            baseUrl = RokuCore.ResolveEnvironmentBaseUrl(subscriptionBases[provider], m.getEnvironment())
+            baseUrl = RokuCore.resolveEnvironmentBaseUrl(subscriptionBases[provider], m.getEnvironment())
         else if authBases <> invalid
-            baseUrl = RokuCore.ResolveEnvironmentBaseUrl(authBases[provider], m.getEnvironment())
+            baseUrl = RokuCore.resolveEnvironmentBaseUrl(authBases[provider], m.getEnvironment())
         end if
         if baseUrl = invalid then return m.failure("CONFIGURATION", "Subscription base URL is unavailable")
         url = baseUrl.ToStr() + endpoint.ToStr()
@@ -174,7 +174,7 @@ class AuthService
             if customerId = "" then return m.failure("AUTHENTICATION", "Cleeng customer ID is unavailable")
             url = url.Replace("{{customer-id}}", customerId)
         end if
-        token = RokuCore.GetRuntimeAccessToken(m.getGlobalNode())
+        token = RokuCore.getRuntimeAccessToken(m.getGlobalNode())
         if token = "" then return m.failure("AUTHENTICATION", "No authenticated bearer token is available")
         return m.api.get(url, invalid, { Authorization: "Bearer " + token, Accept: "application/json" })
     end function
@@ -183,7 +183,7 @@ class AuthService
         provider = m.getProvider()
         if provider = "cleeng" then return m.getSubscriptions()
         endpoints = m.getEndpoints(provider)
-        subscriptionBases = RokuCore.GetApiConfiguration().subscriptionBaseUrls
+        subscriptionBases = RokuCore.getApiConfiguration().subscriptionBaseUrls
         authBases = m.getAuthBases()
         if endpoints = invalid then return m.failure("CONFIGURATION", "Active access endpoints are unavailable")
         endpoint = endpoints.activeAccessUrl
@@ -193,12 +193,12 @@ class AuthService
         if endpoint = invalid or endpoint.ToStr() = "" then return m.failure("CONFIGURATION", "Active access endpoint is unavailable")
         baseUrl = invalid
         if subscriptionBases <> invalid and subscriptionBases[provider] <> invalid
-            baseUrl = RokuCore.ResolveEnvironmentBaseUrl(subscriptionBases[provider], m.getEnvironment())
+            baseUrl = RokuCore.resolveEnvironmentBaseUrl(subscriptionBases[provider], m.getEnvironment())
         else if authBases <> invalid
-            baseUrl = RokuCore.ResolveEnvironmentBaseUrl(authBases[provider], m.getEnvironment())
+            baseUrl = RokuCore.resolveEnvironmentBaseUrl(authBases[provider], m.getEnvironment())
         end if
         if baseUrl = invalid then return m.failure("CONFIGURATION", "Active access base URL is unavailable")
-        token = RokuCore.GetRuntimeAccessToken(m.getGlobalNode())
+        token = RokuCore.getRuntimeAccessToken(m.getGlobalNode())
         if token = "" then return m.failure("AUTHENTICATION", "No authenticated bearer token is available")
         return m.api.get(baseUrl.ToStr() + endpoint.ToStr(), invalid, { Authorization: "Bearer " + token, Accept: "application/json" })
     end function
@@ -211,7 +211,7 @@ class AuthService
 
     private function resolveEndpointUrl(provider as string, bases as dynamic, endpoint as dynamic) as dynamic
         if bases = invalid or bases[provider] = invalid or endpoint = invalid then return invalid
-        baseUrl = RokuCore.ResolveEnvironmentBaseUrl(bases[provider], m.getEnvironment())
+        baseUrl = RokuCore.resolveEnvironmentBaseUrl(bases[provider], m.getEnvironment())
         if baseUrl = invalid then return invalid
         return baseUrl.ToStr() + endpoint.ToStr()
     end function
@@ -226,7 +226,7 @@ class AuthService
     private function getGlobalConstants() as dynamic
         globalNode = m.getGlobalNode()
         if globalNode <> invalid then return globalNode.constants
-        return RokuCore.GetRuntimeConfiguration()
+        return RokuCore.getRuntimeConfiguration()
     end function
 
     private function getGlobalNode() as dynamic
@@ -235,15 +235,15 @@ class AuthService
     end function
 
     private function getAuthBases() as dynamic
-        return RokuCore.GetApiConfiguration().authBaseUrls
+        return RokuCore.getApiConfiguration().authBaseUrls
     end function
 
     private function getQrBases() as dynamic
-        return RokuCore.GetApiConfiguration().qrBaseUrls
+        return RokuCore.getApiConfiguration().qrBaseUrls
     end function
 
     private function getEndpoints(provider as string) as dynamic
-        configuration = RokuCore.GetApiConfiguration()
+        configuration = RokuCore.getApiConfiguration()
         if configuration.personalisation = invalid then return invalid
         return configuration.personalisation[provider]
     end function
@@ -283,7 +283,7 @@ class AuthService
         if resolved <> invalid and resolved.environment <> invalid
             return resolved.environment.ToStr()
         end if
-        runtime = RokuCore.GetRuntimeConfiguration()
+        runtime = RokuCore.getRuntimeConfiguration()
         if runtime <> invalid and runtime.environment <> invalid
             return runtime.environment.ToStr()
         end if
@@ -311,7 +311,7 @@ class AuthService
             idToken = globalNode.idToken.ToStr()
             if idToken <> "" then return idToken
         end if
-        return RokuCore.GetRuntimeAccessToken(globalNode)
+        return RokuCore.getRuntimeAccessToken(globalNode)
     end function
 
     private function failure(category as string, message as string) as object

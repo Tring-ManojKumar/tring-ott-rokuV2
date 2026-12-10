@@ -18,6 +18,7 @@ sub init()
     m.imageGallery = m.top.findNode("imageGallery")
     m.requestController = m.top.findNode("requestController")
     m.cleanedUp = false
+    m.resumeMenuFocus = false
     m.top.observeField("frameworkSuspended", "onFrameworkSuspended")
     m.top.observeField("frameworkResumed", "onFrameworkResumed")
     m.top.observeField("focusedChild", "onFocusedChildChanged")
@@ -139,11 +140,20 @@ sub onFrameworkCleanupRequested(event as object)
 end sub
 
 sub onFrameworkSuspended(event as object)
-    if event.getData() and m.viewModel <> invalid then m.viewModel.callFunc("suspend")
+    if not event.getData() then return
+    m.resumeMenuFocus = m.menuBar <> invalid and m.menuBar.hasFocus()
+    if m.viewModel <> invalid then m.viewModel.callFunc("suspend")
 end sub
 
 sub onFrameworkResumed(event as object)
-    if event.getData() and m.viewModel <> invalid then m.viewModel.callFunc("resume")
+    if not event.getData() then return
+    if m.menuBar <> invalid
+        m.menuBar.selectedRoute = AppRoutes.HOME
+        m.menuBar.callFunc("syncSelection")
+        if m.resumeMenuFocus then m.menuBar.callFunc("focusMenu")
+    end if
+    m.resumeMenuFocus = false
+    if m.viewModel <> invalid then m.viewModel.callFunc("resume")
 end sub
 
 sub onFocusedChildChanged(event as object)

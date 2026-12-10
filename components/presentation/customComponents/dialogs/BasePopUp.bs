@@ -45,7 +45,7 @@ sub render(event = invalid as dynamic)
     m.panel.width = width
     m.panel.height = height
     m.panel.color = ThemeColor(theme.colors[style.panelColor])
-    ApplyNodeEffect(m.panel, style.panelRadius, 0, m.panel.color, invalid, invalid, "none", 0)
+    ApplyVisualNodeEffect(m.panel, style.panelRadius, 0, m.panel.color, invalid, invalid, "none", 0)
 
     currentY = y + style.padding
     m.titleLabel.visible = hasTitle

@@ -83,14 +83,14 @@ namespace Domain
                 video = m.stringValue(flagsAssets.images.splash_video)
             end if
 
-            runtime = RokuCore.GetRuntimeConfiguration()
+            runtime = RokuCore.getRuntimeConfiguration()
             runtimeAssets = invalid
             if runtime <> invalid then runtimeAssets = runtime.assets
             if video = "" and runtimeAssets <> invalid then video = m.stringValue(runtimeAssets.splash_video)
             if video = "" and runtimeAssets <> invalid and runtimeAssets.images <> invalid
                 video = m.stringValue(runtimeAssets.images.splash_video)
             end if
-            if video = "" then video = m.stringValue(RokuCore.GetAssetPath("images", "splash_video"))
+            if video = "" then video = m.stringValue(RokuCore.getAssetPath("images", "splash_video"))
             return video
         end function
 
@@ -111,14 +111,14 @@ namespace Domain
                 end if
             end if
 
-            runtime = RokuCore.GetRuntimeConfiguration()
+            runtime = RokuCore.getRuntimeConfiguration()
             if image = "" and runtime <> invalid and runtime.assets <> invalid
                 image = m.firstArrayValue(runtime.assets.onboardingImage)
                 if image = "" and runtime.assets.images <> invalid
                     image = m.firstArrayValue(runtime.assets.images.onboardingImage)
                 end if
             end if
-            if image = "" then image = m.stringValue(RokuCore.GetAssetPath("images", "onboardingImage"))
+            if image = "" then image = m.stringValue(RokuCore.getAssetPath("images", "onboardingImage"))
             if image = "" and slides.Count() > 0
                 image = m.stringValue(slides[0].image_uri)
                 if image = "" then image = m.stringValue(slides[0].imageUri)
@@ -192,7 +192,7 @@ namespace Domain
 
         private function isVersionMatched(remoteVersion as dynamic) as boolean
             if remoteVersion = invalid then return false
-            localVersion = RokuCore.GetAppBuildVersion()
+            localVersion = RokuCore.getAppBuildVersion()
             if localVersion = "" then return false
             return Val(localVersion) = Val(remoteVersion.ToStr())
         end function

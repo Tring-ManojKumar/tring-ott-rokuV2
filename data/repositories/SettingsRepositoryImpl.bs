@@ -17,7 +17,7 @@ namespace DataLayer
 
         override function get(key as string, defaultValue = invalid as dynamic) as dynamic
             if not m.isValidString(m.sectionName) then return defaultValue
-            AppLogDebug("SettingsRepository", "Reading key " + key)
+            appLogDebug("SettingsRepository", "Reading key " + key)
             return m.dataSource.read(m.sectionName, key, defaultValue)
         end function
 

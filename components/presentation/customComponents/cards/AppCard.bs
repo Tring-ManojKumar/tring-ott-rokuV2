@@ -96,7 +96,7 @@ sub updateCard()
             gradientAngle = preset.angle
         end if
     end if
-    if ApplyNodeEffect(m.background, radius, borderWidth, border, colors, gradientStops, gradientStyle, gradientAngle)
+    if ApplyVisualNodeEffect(m.background, radius, borderWidth, border, colors, gradientStops, gradientStyle, gradientAngle)
         m.borderTop.visible = false
         m.borderBottom.visible = false
         m.borderLeft.visible = false

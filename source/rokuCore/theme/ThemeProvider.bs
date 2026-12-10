@@ -3,21 +3,21 @@ import "pkg:/data/datasources/RegistryDataSource.bs"
 import "pkg:/utils/logging/Logger.bs"
 
 namespace RokuCore
-    function ResolveTheme(configuration = invalid as dynamic) as object
-        if configuration = invalid then configuration = GetDefaultThemeConfiguration()
+    function resolveTheme(configuration = invalid as dynamic) as object
+        if configuration = invalid then configuration = getDefaultThemeConfiguration()
         if configuration.theme <> invalid then configuration = configuration.theme
-        return MergeThemeValues(GetDefaultThemeConfiguration(), configuration)
+        return mergeThemeValues(getDefaultThemeConfiguration(), configuration)
     end function
 
-    function GetDefaultThemeConfiguration() as object
+    function getDefaultThemeConfiguration() as object
         configuration = GetCompiledTheme()
         if configuration = invalid then return {}
         if configuration.theme <> invalid then configuration = configuration.theme
         return configuration
     end function
 
-    function GetDefaultLegacyThemePalette(theme = invalid as dynamic) as object
-        if theme = invalid then theme = GetDefaultThemeConfiguration()
+    function getDefaultLegacyThemePalette(theme = invalid as dynamic) as object
+        if theme = invalid then theme = getDefaultThemeConfiguration()
         if theme.theme <> invalid then theme = theme.theme
         colors = theme.colors
         if colors = invalid then return {}
@@ -33,78 +33,78 @@ namespace RokuCore
         }
     end function
 
-    function MapLegacyThemePaletteToTokens(palette as dynamic) as object
+    function mapLegacyThemePaletteToTokens(palette as dynamic) as object
         colors = {}
-        if not IsThemeAssociativeArray(palette) then return colors
-        if IsThemeColorString(palette.primary)
+        if not isThemeAssociativeArray(palette) then return colors
+        if isThemeColorString(palette.primary)
             colors.accent = palette.primary
             colors.focus = palette.primary
         end if
-        if IsThemeColorString(palette.background) then colors.background = palette.background
-        if IsThemeColorString(palette.neutral_white) then colors.textPrimary = palette.neutral_white
-        if IsThemeColorString(palette.neutral_black) then colors.textBlack = palette.neutral_black
-        if IsThemeColorString(palette.neutral_500) then colors.textSecondary = palette.neutral_500
-        if IsThemeColorString(palette.neutral_800) then colors.surface = palette.neutral_800
-        if IsThemeColorString(palette.neutral_900) then colors.neutral_900 = palette.neutral_900
-        if IsThemeColorString(palette.button_text) then colors.buttonText = palette.button_text
+        if isThemeColorString(palette.background) then colors.background = palette.background
+        if isThemeColorString(palette.neutral_white) then colors.textPrimary = palette.neutral_white
+        if isThemeColorString(palette.neutral_black) then colors.textBlack = palette.neutral_black
+        if isThemeColorString(palette.neutral_500) then colors.textSecondary = palette.neutral_500
+        if isThemeColorString(palette.neutral_800) then colors.surface = palette.neutral_800
+        if isThemeColorString(palette.neutral_900) then colors.neutral_900 = palette.neutral_900
+        if isThemeColorString(palette.button_text) then colors.buttonText = palette.button_text
         return colors
     end function
 
-    function IsThemeColorString(value as dynamic) as boolean
+    function isThemeColorString(value as dynamic) as boolean
         if value = invalid then return false
         valueType = LCase(type(value))
         return (valueType = "string" or valueType = "rostring") and value.ToStr() <> ""
     end function
 
-    function InitializeThemeFromRemoteConfig(globalNode as dynamic, remoteConfiguration as dynamic, compiledTheme as dynamic) as boolean
+    function initializeThemeFromRemoteConfig(globalNode as dynamic, remoteConfiguration as dynamic, compiledTheme as dynamic) as boolean
         if globalNode = invalid then return false
-        defaults = GetDefaultLegacyThemePalette(compiledTheme)
-        if not IsValidThemePalette(defaults) then return false
+        defaults = getDefaultLegacyThemePalette(compiledTheme)
+        if not isValidThemePalette(defaults) then return false
 
         remoteColors = invalid
         contrastColors = invalid
         flags = {}
         configId = ""
-        if IsThemeAssociativeArray(remoteConfiguration)
+        if isThemeAssociativeArray(remoteConfiguration)
             remoteColors = remoteConfiguration.theme_colors
             contrastColors = remoteConfiguration.contrast_theme_colors
-            if IsThemeAssociativeArray(remoteConfiguration.feature_flags) then flags = remoteConfiguration.feature_flags
+            if isThemeAssociativeArray(remoteConfiguration.feature_flags) then flags = remoteConfiguration.feature_flags
         end if
         if globalNode.resolvedConfig <> invalid and globalNode.resolvedConfig.configId <> invalid
             configId = globalNode.resolvedConfig.configId.ToStr()
         end if
 
-        remotePaletteAvailable = IsValidThemePalette(remoteColors)
+        remotePaletteAvailable = isValidThemePalette(remoteColors)
         globalNode.remoteThemePaletteAvailable = remotePaletteAvailable
         if remotePaletteAvailable
-            globalNode.defaultThemeColors = CloneThemePalette(remoteColors)
+            globalNode.defaultThemeColors = cloneThemePalette(remoteColors)
         else if remoteColors <> invalid
             AppLogError("Theme", "Invalid Firebase theme palette; using the compiled market palette")
             globalNode.defaultThemeColors = defaults
         else
             globalNode.defaultThemeColors = defaults
         end if
-        if IsValidThemePalette(contrastColors)
-            globalNode.contrastThemeColors = CloneThemePalette(contrastColors)
+        if isValidThemePalette(contrastColors)
+            globalNode.contrastThemeColors = cloneThemePalette(contrastColors)
         else
             globalNode.contrastThemeColors = {}
         end if
         globalNode.featureFlags = flags
 
-        savedState = ReadContrastState(configId)
-        contrastAllowed = IsContrastThemeAvailable(flags, globalNode.contrastThemeColors)
+        savedState = readContrastState(configId)
+        contrastAllowed = isContrastThemeAvailable(flags, globalNode.contrastThemeColors)
         globalNode.colorContrastEnabled = savedState = "true" and contrastAllowed
         if savedState = "true" and not contrastAllowed
-            WriteContrastState(configId, "false")
+            writeContrastState(configId, "false")
         end if
         globalNode.remoteThemeOverrideActive = remotePaletteAvailable or globalNode.colorContrastEnabled
         palette = globalNode.defaultThemeColors
         if globalNode.colorContrastEnabled then palette = globalNode.contrastThemeColors
-        ApplyThemePalette(globalNode, palette)
+        applyThemePalette(globalNode, palette)
         return true
     end function
 
-    sub SetColorContrastEnabled(globalNode as dynamic, enabled as boolean)
+    sub setColorContrastEnabled(globalNode as dynamic, enabled as boolean)
         if globalNode = invalid then return
         configId = ""
         if globalNode.resolvedConfig <> invalid and globalNode.resolvedConfig.configId <> invalid
@@ -112,47 +112,47 @@ namespace RokuCore
         end if
         registryValue = "false"
         if enabled then registryValue = "true"
-        if not WriteContrastState(configId, registryValue)
+        if not writeContrastState(configId, registryValue)
             AppLogError("Theme", "Unable to persist color contrast preference")
         end if
 
-        contrastAllowed = IsContrastThemeAvailable(globalNode.featureFlags, globalNode.contrastThemeColors)
+        contrastAllowed = isContrastThemeAvailable(globalNode.featureFlags, globalNode.contrastThemeColors)
         if enabled and contrastAllowed
             globalNode.colorContrastEnabled = true
             globalNode.remoteThemeOverrideActive = true
-            ApplyThemePalette(globalNode, globalNode.contrastThemeColors)
+            applyThemePalette(globalNode, globalNode.contrastThemeColors)
         else
             if enabled and not contrastAllowed
                 AppLogError("Theme", "Contrast theme is unavailable; restoring default colors")
-                if not WriteContrastState(configId, "false")
+                if not writeContrastState(configId, "false")
                     AppLogError("Theme", "Unable to clear unavailable color contrast preference")
                 end if
             end if
             globalNode.colorContrastEnabled = false
             globalNode.remoteThemeOverrideActive = globalNode.remoteThemePaletteAvailable
-            ApplyThemePalette(globalNode, globalNode.defaultThemeColors)
+            applyThemePalette(globalNode, globalNode.defaultThemeColors)
         end if
     end sub
 
-    function IsValidThemePalette(palette as dynamic) as boolean
-        if not IsThemeAssociativeArray(palette) then return false
+    function isValidThemePalette(palette as dynamic) as boolean
+        if not isThemeAssociativeArray(palette) then return false
         requiredKeys = ["primary", "background", "neutral_white", "neutral_black", "neutral_800", "neutral_900"]
         for each key in requiredKeys
-            if not IsThemeColorString(palette[key]) then return false
+            if not isThemeColorString(palette[key]) then return false
         end for
         return true
     end function
 
-    function IsContrastThemeAvailable(flags as dynamic, palette as dynamic) as boolean
-        if not IsThemeAssociativeArray(flags) or not IsThemeAssociativeArray(flags.settings) then return false
-        return flags.settings.is_contrast_theme_enabled = true and IsValidThemePalette(palette)
+    function isContrastThemeAvailable(flags as dynamic, palette as dynamic) as boolean
+        if not isThemeAssociativeArray(flags) or not isThemeAssociativeArray(flags.settings) then return false
+        return flags.settings.is_contrast_theme_enabled = true and isValidThemePalette(palette)
     end function
 
-    sub ApplyThemePalette(globalNode as dynamic, palette as dynamic)
-        if globalNode = invalid or not IsValidThemePalette(palette) then return
-        colors = CloneThemePalette(palette)
-        if IsNearWhiteThemeColor(colors.primary)
-            if not IsThemeColorString(colors.button_text) or IsNearWhiteThemeColor(colors.button_text)
+    sub applyThemePalette(globalNode as dynamic, palette as dynamic)
+        if globalNode = invalid or not isValidThemePalette(palette) then return
+        colors = cloneThemePalette(palette)
+        if isNearWhiteThemeColor(colors.primary)
+            if not isThemeColorString(colors.button_text) or isNearWhiteThemeColor(colors.button_text)
                 colors.button_text = "#000000"
             end if
         end if
@@ -162,24 +162,24 @@ namespace RokuCore
         globalNode.themeRevision = revision + 1
     end sub
 
-    function CloneThemePalette(palette as object) as object
+    function cloneThemePalette(palette as object) as object
         result = {}
-        if not IsThemeAssociativeArray(palette) then return result
+        if not isThemeAssociativeArray(palette) then return result
         for each key in palette
             result[key] = palette[key]
         end for
         return result
     end function
 
-    function IsNearWhiteThemeColor(color as dynamic) as boolean
-        if not IsThemeColorString(color) then return false
+    function isNearWhiteThemeColor(color as dynamic) as boolean
+        if not isThemeColorString(color) then return false
         value = LCase(color.ToStr())
         return value = "#ffffff" or value = "#ffffffff" or value = "0xffffff" or value = "0xffffffff"
     end function
 
-    function ReadContrastState(configId as string) as string
+    function readContrastState(configId as string) as string
         registry = new DataLayer.RegistryDataSource()
-        key = GetContrastRegistryKey(configId)
+        key = getContrastRegistryKey(configId)
         state = registry.read("App_Global", key, invalid)
         if state = invalid
             if not registry.write("App_Global", key, "false")
@@ -190,12 +190,12 @@ namespace RokuCore
         return state.ToStr()
     end function
 
-    function WriteContrastState(configId as string, state as string) as boolean
+    function writeContrastState(configId as string, state as string) as boolean
         registry = new DataLayer.RegistryDataSource()
-        return registry.write("App_Global", GetContrastRegistryKey(configId), state)
+        return registry.write("App_Global", getContrastRegistryKey(configId), state)
     end function
 
-    function GetContrastRegistryKey(configId as string) as string
+    function getContrastRegistryKey(configId as string) as string
         bytes = CreateObject("roByteArray")
         bytes.FromAsciiString("colorContrast" + configId)
         digest = CreateObject("roEVPDigest")
@@ -203,7 +203,7 @@ namespace RokuCore
         return digest.Process(bytes)
     end function
 
-    function MergeThemeValues(defaults as object, overrides as dynamic) as object
+    function mergeThemeValues(defaults as object, overrides as dynamic) as object
         result = {}
         for each key in defaults
             result[key] = defaults[key]
@@ -213,8 +213,8 @@ namespace RokuCore
         for each key in overrides
             defaultValue = defaults[key]
             overrideValue = overrides[key]
-            if IsThemeAssociativeArray(defaultValue) and IsThemeAssociativeArray(overrideValue)
-                result[key] = MergeThemeValues(defaultValue, overrideValue)
+            if isThemeAssociativeArray(defaultValue) and isThemeAssociativeArray(overrideValue)
+                result[key] = mergeThemeValues(defaultValue, overrideValue)
             else
                 result[key] = overrideValue
             end if
@@ -222,7 +222,7 @@ namespace RokuCore
         return result
     end function
 
-    function IsThemeAssociativeArray(value as dynamic) as boolean
+    function isThemeAssociativeArray(value as dynamic) as boolean
         if value = invalid then return false
         valueType = LCase(type(value))
         return valueType = "roassociativearray" or valueType = "associativearray"

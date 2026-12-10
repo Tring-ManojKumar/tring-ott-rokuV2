@@ -1,5 +1,5 @@
 namespace RokuCore
-    function IsLowEndDeviceModel(model as dynamic) as boolean
+    function isLowEndDeviceModel(model as dynamic) as boolean
         if model = invalid then return true
         modelName = model.ToStr()
         if modelName = "500X" or modelName = "8000X" then return true
@@ -7,20 +7,20 @@ namespace RokuCore
         return modelNumber.ToInt() <= 4230
     end function
 
-    function ShouldAnimateNodeEffects(globalNode as dynamic) as boolean
+    function shouldAnimateNodeEffects(globalNode as dynamic) as boolean
         if globalNode = invalid then return true
         if globalNode.hasField("nodeEffectsEnabled") then return globalNode.nodeEffectsEnabled
 
         deviceInfo = CreateObject("roDeviceInfo")
         enabled = true
-        if deviceInfo <> invalid then enabled = not IsLowEndDeviceModel(deviceInfo.GetModel())
+        if deviceInfo <> invalid then enabled = not isLowEndDeviceModel(deviceInfo.GetModel())
 
         globalNode.addField("nodeEffectsEnabled", "boolean", false)
         globalNode.nodeEffectsEnabled = enabled
         return enabled
     end function
 
-    function ApplyNodeEffect(owner as dynamic, animation as dynamic, target as dynamic, fieldName as string, fromValue as dynamic, toValue as dynamic, duration as float, enabled as boolean) as dynamic
+    function animateNodeField(owner as dynamic, animation as dynamic, target as dynamic, fieldName as string, fromValue as dynamic, toValue as dynamic, duration as float, enabled as boolean) as dynamic
         if target = invalid then return animation
         if not enabled or owner = invalid or duration <= 0
             target.setField(fieldName, toValue)
@@ -44,7 +44,7 @@ namespace RokuCore
 
         if fieldName = "color" or fieldName = "blendColor"
             interpolator = CreateObject("roSGNode", "ColorFieldInterpolator")
-        else if IsNodeEffectVector(fromValue)
+        else if isNodeEffectVector(fromValue)
             interpolator = CreateObject("roSGNode", "Vector2DFieldInterpolator")
         else
             interpolator = CreateObject("roSGNode", "FloatFieldInterpolator")
@@ -64,7 +64,7 @@ namespace RokuCore
         return animation
     end function
 
-    function IsNodeEffectVector(value as dynamic) as boolean
+    function isNodeEffectVector(value as dynamic) as boolean
         if value = invalid then return false
         valueType = LCase(type(value))
         return (valueType = "roarray" or valueType = "array") and value.Count() = 2

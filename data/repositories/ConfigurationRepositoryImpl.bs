@@ -27,7 +27,7 @@ namespace DataLayer
             if remoteResult = invalid or not remoteResult.ok then return remoteResult
             remoteResponse = remoteResult.data
 
-            runtimeConfiguration = RokuCore.GetRuntimeConfiguration()
+            runtimeConfiguration = RokuCore.getRuntimeConfiguration()
             buildType = invalid
             if runtimeConfiguration <> invalid then buildType = runtimeConfiguration.environment
             if not m.parser.isValidString(buildType)

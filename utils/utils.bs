@@ -143,7 +143,7 @@ sub showToastMessage(data as object)
     m.top.getScene().setToastData = data
 end sub
 
-function RoundOff(number as float) as integer
+function roundOff(number as float) as integer
     intValue = Int(number)
     if number > (intValue + 0.5)
         return intValue + 1
@@ -152,7 +152,7 @@ function RoundOff(number as float) as integer
     end if
 end function
 
-function Ceil(number as float) as integer
+function ceil(number as float) as integer
     intValue = Int(number)
     if number > intValue
         return intValue + 1
@@ -385,25 +385,25 @@ function getDuration(timeInSec) as string
     oneYear = oneDay * 365 ' Approximate year (365 days) USD 19.99/One Month Access
     if timeInSec >= oneYear then
         years = timeInSec / oneYear
-        return GetNumberWord(years) + " Year Access"
+        return getNumberWord(years) + " Year Access"
     else if timeInSec >= oneMonth then
         months = timeInSec / oneMonth
-        return GetNumberWord(months) + " Month Access"
+        return getNumberWord(months) + " Month Access"
     else if timeInSec >= oneDay then
         days = timeInSec / oneDay
-        return GetNumberWord(days) + " Days Access"
+        return getNumberWord(days) + " Days Access"
     else if timeInSec >= oneHour then
         hours = timeInSec / oneHour
-        return GetNumberWord(hours) + " Hour Access"
+        return getNumberWord(hours) + " Hour Access"
     else if timeInSec >= oneMinute then
         minutes = timeInSec / oneMinute
-        return GetNumberWord(minutes) + " Minute Access"
+        return getNumberWord(minutes) + " Minute Access"
     else
-        return GetNumberWord(timeInSec) + " Second Access"
+        return getNumberWord(timeInSec) + " Second Access"
     end if
 end function
 
-function GetNumberWord(num as integer) as string
+function getNumberWord(num as integer) as string
     numberWords = [
         "One", "Two", "Three", "Four", "Five", "Six",
         "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen"
@@ -631,7 +631,7 @@ sub setGlobalConfigVariables(config)
     end if
 end sub
 
-function ConvertBase64ToImage(base64QRImageUrl, code)
+function convertBase64ToImage(base64QRImageUrl, code)
     cleanBase64String = base64QRImageUrl.Replace("data:image/png;base64,", "")
     ba = CreateObject("roByteArray")
     ba.fromBase64String(cleanBase64String)
@@ -642,7 +642,7 @@ function ConvertBase64ToImage(base64QRImageUrl, code)
     return uri
 end function
 
-sub ConvertMillisecondsToSeconds(milliseconds as integer) as float
+sub convertMillisecondsToSeconds(milliseconds as integer) as float
     ' Convert milliseconds to seconds
     seconds = milliseconds / 1000
     return seconds
@@ -775,10 +775,10 @@ function getDisplayMode() as string
     end if
 end function
 
-function GetWordCategory(paragraph as string) as integer
+function getWordCategory(paragraph as string) as integer
     wordArray = paragraph.Split(" ")
     wordCount = wordArray.Count()
-    total = RoundOff(wordCount / 11)
+    total = roundOff(wordCount / 11)
     if total < 10
         return total
     else
@@ -1492,7 +1492,7 @@ function isFreeBadgeEnabled() as boolean
     return false
 end function
 
-function SubscriptionPromptClosingInterval() as integer
+function subscriptionPromptClosingInterval() as integer
     if m.global.featureFlags.settings.subscription_settings <> invalid and m.global.featureFlags.settings.subscription_settings.subscription_prompt_closing_interval <> invalid
         if isValidInteger(m.global.featureFlags.settings.subscription_settings.subscription_prompt_closing_interval)
             return m.global.featureFlags.settings.subscription_settings.subscription_prompt_closing_interval
@@ -1657,18 +1657,18 @@ function getActiviteWebLink() as string
     return activeWebUrl
 end function
 
-function EPGContentPastStartTime() as integer
+function ePGContentPastStartTime() as integer
     pastStartTime = 18000
-    if m.global.flags.EPGContentPastStartTime <> invalid and isValidInteger(m.global.flags.EPGContentPastStartTime)
-        pastStartTime = m.global.flags.EPGContentPastStartTime
+    if m.global.flags.ePGContentPastStartTime <> invalid and isValidInteger(m.global.flags.ePGContentPastStartTime)
+        pastStartTime = m.global.flags.ePGContentPastStartTime
     end if
     return pastStartTime
 end function
 
-function EPGNumRows() as integer
+function ePGNumRows() as integer
     noofRows = 7
-    if m.global.flags.EPGNumRows <> invalid and isValidInteger(m.global.flags.EPGNumRows)
-        noofRows = m.global.flags.EPGNumRows
+    if m.global.flags.ePGNumRows <> invalid and isValidInteger(m.global.flags.ePGNumRows)
+        noofRows = m.global.flags.ePGNumRows
     end if
     return noofRows
 end function
@@ -1996,7 +1996,7 @@ end function
 
 function applyThemeColors(palette as object) as boolean
     if not isValidThemePalette(palette)
-        AppLogError("Theme", "Invalid theme palette; falling back to defaults")
+        appLogError("Theme", "Invalid theme palette; falling back to defaults")
         if isValidThemePalette(m.global.defaultThemeColors)
             applyThemeColorsInternal(m.global.defaultThemeColors)
         end if
@@ -2009,7 +2009,7 @@ end function
 sub applyThemeColorsInternal(palette as object)
     colors = cloneThemePalette(palette)
     if not isValidAA(colors)
-        AppLogError("Theme", "Failed to clone theme palette")
+        appLogError("Theme", "Failed to clone theme palette")
         return
     end if
     ' Avoid white-on-white when contrast primary is white and button_text is also white.
@@ -2023,7 +2023,7 @@ sub applyThemeColorsInternal(palette as object)
     rev = 0
     if m.global.themeRevision <> invalid then rev = m.global.themeRevision
     m.global.themeRevision = rev + 1
-    AppLogInfo("Theme", "Theme colors applied")
+    appLogInfo("Theme", "Theme colors applied")
 end sub
 
 sub setColorContrastEnabled(enabled as boolean)
@@ -2033,14 +2033,14 @@ sub setColorContrastEnabled(enabled as boolean)
     m.global.colorContrastEnabled = enabled
     if enabled
         contrast = m.global.contrastThemeColors
-        AppLogInfo("Theme", "Color contrast enabled")
+        appLogInfo("Theme", "Color contrast enabled")
         if not applyThemeColors(contrast)
-            AppLogError("Theme", "Failed to apply contrast theme colors; reverted to defaults")
+            appLogError("Theme", "Failed to apply contrast theme colors; reverted to defaults")
             m.global.colorContrastEnabled = false
             writeToRegistry(getColorContrastRegistryKey(), "false")
         end if
     else
-        AppLogInfo("Theme", "Color contrast disabled; restoring defaults")
+        appLogInfo("Theme", "Color contrast disabled; restoring defaults")
         applyThemeColors(m.global.defaultThemeColors)
     end if
 end sub
@@ -2316,7 +2316,7 @@ function buildCardMoreInfoData(item as object) as object
     }
 end function
 
-function FormatTime(seconds as integer) as string
+function formatTime(seconds as integer) as string
     minutes = Int(seconds / 60)
     secs = seconds mod 60
 
@@ -2335,7 +2335,7 @@ function FormatTime(seconds as integer) as string
     return (minStr + ":" + secStr).Replace(" ", "")
 end function
 
-function GetImageHeight(width as integer, aspectRatio as string) as integer
+function getImageHeight(width as integer, aspectRatio as string) as integer
     ratioParts = aspectRatio.split(":")
     if ratioParts.Count() = 2 then
         w = StrToI(ratioParts[0])
@@ -2533,7 +2533,7 @@ sub showMenuWithBG()
     m.top.getScene().showHeader = true
 end sub
 
-function GetScrollMilestone(totalRows as integer, railPosition as integer) as string
+function getScrollMilestone(totalRows as integer, railPosition as integer) as string
     if totalRows <= 0 then return "0%"
     percent = ((railPosition + 1) * 100) / totalRows
 
@@ -2585,7 +2585,7 @@ function urlProxy(url as string) as string
     return proxyPrefix + url
 end function
 
-function GetImageWidth(height as Integer, aspectRatio as String) as Integer
+function getImageWidth(height as Integer, aspectRatio as String) as Integer
     parts = aspectRatio.Split(":")
     if parts.Count() = 2
         widthRatio = val(parts[0])

@@ -1,4 +1,4 @@
-function GetDesignTokenDefaults() as object
+function getDesignTokenDefaults() as object
     return {
         spacing: {
             buttonHorizontal: 32
@@ -71,26 +71,53 @@ function GetDesignTokenDefaults() as object
             }
             background: { overlayColor: "background", overlayOpacity: 0.48 }
             menu: {
-                background: "textPrimary"
-                backgroundOpacity: 0.14
-                maskOpacity: 0.145
+                surfaceColor: "textPrimary"
+                surfaceOpacity: 0.10
+                borderColor: "textPrimary"
+                borderOpacity: 0.20
+                borderWidth: 2
+                cornerRadius: 40
                 text: "textPrimary"
+                activeText: "textPrimary"
                 selectedText: "accent"
                 inactiveOpacity: 0.7
                 collapsedPanelWidth: 80
                 panelWidth: 260
                 panelHeight: 520
-                panelRadius: 40
-                collapsedMaskUri: "pkg:/assets/images/$$RES$$/menu_mask_Col.9.png"
-                expandedMaskUri: "pkg:/assets/images/$$RES$$/menu_mask_Exp.9.png"
-                rowWidth: 212
                 rowHeight: 32
                 rowGap: 40
                 paddingTop: 28
                 paddingHorizontal: 24
-                iconSize: 32
+                iconWidth: 32
+                iconHeight: 32
                 iconLabelGap: 20
                 fontSize: 24
+                focusBackgroundUri: "pkg:/assets/images/background_focus_icon.png"
+                focusBackgroundSize: 80
+                indicatorColor: "textPrimary"
+                indicatorFontSize: 18
+                indicatorHeight: 16
+                indicatorTop: 8
+                indicatorBottom: 24
+                indicatorSpace: 20
+                indicatorUpText: "^"
+                indicatorDownText: "v"
+                transitionDuration: 0.28
+                focusDuration: 0.2
+                designHeight: 1080
+                icons: [
+                    { match: "home", exact: true, icon: "pkg:/assets/images/home_icon.png", focusIcon: "pkg:/assets/images/home_focus_icon.png" }
+                    { match: "search", exact: true, icon: "pkg:/assets/images/search_icon.png", focusIcon: "pkg:/assets/images/search_focus_icon.png" }
+                    { match: "switch", icon: "pkg:/assets/images/profile_icon.png", focusIcon: "" }
+                    { match: "account", icon: "pkg:/assets/images/myAccount_icon.png", focusIcon: "" }
+                    { match: "profile", exact: true, icon: "pkg:/assets/images/myAccount_icon.png", focusIcon: "" }
+                    { match: "movie", icon: "pkg:/assets/images/movie_icon.png", focusIcon: "pkg:/assets/images/movie_focus_icon.png" }
+                    { match: "film", icon: "pkg:/assets/images/movie_icon.png", focusIcon: "pkg:/assets/images/movie_focus_icon.png" }
+                    { match: "series", icon: "pkg:/assets/images/webSeries_icon.png", focusIcon: "pkg:/assets/images/webSeries_focus_icon.png" }
+                    { match: "podcast", icon: "pkg:/assets/images/webSeries_icon.png", focusIcon: "pkg:/assets/images/webSeries_focus_icon.png" }
+                    { match: "live", icon: "pkg:/assets/images/live_icon.png", focusIcon: "pkg:/assets/images/live_focus_icon.png" }
+                    { match: "settings", icon: "", focusIcon: "pkg:/assets/images/settings_focus_icon.png" }
+                ]
             }
             spinner: { color: "accent", size: 80, segments: 12 }
         }

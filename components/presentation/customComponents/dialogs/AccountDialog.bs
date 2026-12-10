@@ -90,7 +90,7 @@ sub layoutConfirmationDialog(fullScreenSuccess as boolean, mode as object)
     m.panelSurface.translation = [580, 398]
     m.panelSurface.width = 760
     m.panelSurface.height = 284
-    ApplyNodeEffect(m.panelSurface, 16, 0, &h00000000, invalid, invalid, "none", 0)
+    ApplyVisualNodeEffect(m.panelSurface, 16, 0, &h00000000, invalid, invalid, "none", 0)
     m.title.translation = [630, 440]
     m.title.width = 660
     m.title.height = 48
@@ -110,7 +110,7 @@ sub layoutProfileDialog(fullScreenSuccess as boolean, mode as object)
     m.panelSurface.width = 760
     m.panelSurface.height = 692
     m.panelSurface.visible = m.top.visible and not fullScreenSuccess
-    ApplyNodeEffect(m.panelSurface, 32, 0, &h00000000, invalid, invalid, "none", 0)
+    ApplyVisualNodeEffect(m.panelSurface, 32, 0, &h00000000, invalid, invalid, "none", 0)
 
     m.avatar.width = 136
     m.avatar.height = 136
@@ -120,10 +120,10 @@ sub layoutProfileDialog(fullScreenSuccess as boolean, mode as object)
     m.avatarSurface.width = 136
     m.avatarSurface.height = 136
     m.avatarSurface.visible = m.top.visible and not m.avatar.visible
-    ApplyNodeEffect(m.avatarSurface, 68, 0, &h00000000, invalid, invalid, "none", 0)
+    ApplyVisualNodeEffect(m.avatarSurface, 68, 0, &h00000000, invalid, invalid, "none", 0)
     if m.avatar.visible
         m.avatar.uri = m.top.avatarUri
-        ApplyNodeEffect(m.avatar, 68, 0, &h00000000, invalid, invalid, "none", 0)
+        ApplyVisualNodeEffect(m.avatar, 68, 0, &h00000000, invalid, invalid, "none", 0)
     end if
     m.avatarInitial.translation = [892, 252]
     m.avatarInitial.width = 136
@@ -142,7 +142,7 @@ sub layoutProfileDialog(fullScreenSuccess as boolean, mode as object)
     m.successBadge.translation = [994, 346]
     m.successBadge.width = 48
     m.successBadge.height = 48
-    ApplyNodeEffect(m.successBadge, 24, 0, &h00000000, invalid, invalid, "none", 0)
+    ApplyVisualNodeEffect(m.successBadge, 24, 0, &h00000000, invalid, invalid, "none", 0)
     m.successCheck.translation = m.successBadge.translation
     m.successCheck.width = 48
     m.successCheck.height = 48
@@ -167,7 +167,7 @@ sub placeSuccessBadge(position as object, size as integer)
     m.successBadge.translation = [position[0] - (size / 2), position[1] - (size / 2)]
     m.successBadge.width = size
     m.successBadge.height = size
-    ApplyNodeEffect(m.successBadge, size / 2, 0, &h00000000, invalid, invalid, "none", 0)
+    ApplyVisualNodeEffect(m.successBadge, size / 2, 0, &h00000000, invalid, invalid, "none", 0)
     m.successCheck.translation = m.successBadge.translation
     m.successCheck.width = size
     m.successCheck.height = size

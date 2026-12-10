@@ -1,30 +1,30 @@
 import "pkg:/utils/logging/Logger.bs"
 
 namespace RokuCore
-    function GetMarketFlags() as object
+    function getMarketFlags() as object
         raw = ReadAsciiFile("pkg:/assets/config/flags.json")
         if raw = invalid or raw = "" then return {}
         flags = ParseJson(raw)
-        if flags = invalid or not IsConfigurationAssociativeArray(flags)
+        if flags = invalid or not isConfigurationAssociativeArray(flags)
             AppLogError("ConfigurationProvider", "Packaged market flags are invalid")
             return {}
         end if
         return flags
     end function
 
-    function GetRuntimeConfiguration() as object
+    function getRuntimeConfiguration() as object
         raw = ReadAsciiFile("pkg:/config/config.json")
         if raw = invalid or raw = "" then return {}
         configuration = ParseJson(raw)
-        if configuration = invalid or not IsConfigurationAssociativeArray(configuration) then return {}
+        if configuration = invalid or not isConfigurationAssociativeArray(configuration) then return {}
         return configuration
     end function
 
-    function GetAppBuildVersion() as string
-        return GetBuildVersionFromManifest(ReadAsciiFile("pkg:/manifest"))
+    function getAppBuildVersion() as string
+        return getBuildVersionFromManifest(ReadAsciiFile("pkg:/manifest"))
     end function
 
-    function GetBuildVersionFromManifest(manifestText as dynamic) as string
+    function getBuildVersionFromManifest(manifestText as dynamic) as string
         if manifestText = invalid then return ""
         prefix = "build_version="
         for each line in manifestText.ToStr().Tokenize(Chr(10))
@@ -36,14 +36,14 @@ namespace RokuCore
         return ""
     end function
 
-    function GetApiConfiguration() as object
-        configuration = GetRuntimeConfiguration()
-        if configuration.api = invalid or not IsConfigurationAssociativeArray(configuration.api) then return {}
+    function getApiConfiguration() as object
+        configuration = getRuntimeConfiguration()
+        if configuration.api = invalid or not isConfigurationAssociativeArray(configuration.api) then return {}
         return configuration.api
     end function
 
-    function GetApiEndpoint(endpointName as string) as dynamic
-        api = GetApiConfiguration()
+    function getApiEndpoint(endpointName as string) as dynamic
+        api = getApiConfiguration()
         if api.endpoints = invalid
             if endpointName = "playlist" and api.defaultPlaylistUrl <> invalid then return api.defaultPlaylistUrl
             if endpointName = "playlist" and api.playListUrl <> invalid then return api.playListUrl
@@ -52,8 +52,8 @@ namespace RokuCore
         return api.endpoints[endpointName]
     end function
 
-    function GetApiBaseUrl(name as string) as dynamic
-        api = GetApiConfiguration()
+    function getApiBaseUrl(name as string) as dynamic
+        api = getApiConfiguration()
         if api.baseUrls = invalid
             if name = "content" then return api.contentBaseUrls
             return invalid
@@ -61,11 +61,11 @@ namespace RokuCore
         return api.baseUrls[name]
     end function
 
-    function ResolveEnvironmentBaseUrl(section as dynamic, environment as string) as dynamic
+    function resolveEnvironmentBaseUrl(section as dynamic, environment as string) as dynamic
         if section = invalid then return invalid
         valueType = LCase(type(section))
         if valueType = "string" or valueType = "rostring" then return section
-        if not IsConfigurationAssociativeArray(section) then return invalid
+        if not isConfigurationAssociativeArray(section) then return invalid
         normalized = LCase(environment.Trim())
         key = "sandBox"
         if normalized = "prod" or normalized = "production" then key = "prod"
@@ -79,21 +79,21 @@ namespace RokuCore
         return invalid
     end function
 
-    function GetApiRoute(routeName as string) as dynamic
-        api = GetApiConfiguration()
+    function getApiRoute(routeName as string) as dynamic
+        api = getApiConfiguration()
         if api.routes = invalid then return api[routeName]
         return api.routes[routeName]
     end function
 
     ' Asset maps are resolved at build time to final pkg:/assets/... paths.
-    function GetAssetPath(category as string, logicalKey as string) as dynamic
-        configuration = GetRuntimeConfiguration()
+    function getAssetPath(category as string, logicalKey as string) as dynamic
+        configuration = getRuntimeConfiguration()
         if configuration.assets = invalid then return invalid
         if configuration.assets[category] = invalid then return invalid
         return configuration.assets[category][logicalKey]
     end function
 
-    function IsConfigurationAssociativeArray(value as dynamic) as boolean
+    function isConfigurationAssociativeArray(value as dynamic) as boolean
         if value = invalid then return false
         return type(value) = "roAssociativeArray"
     end function

@@ -8,7 +8,7 @@ sub init()
     m.surface.color = ThemeColor(theme.colors.surface)
     m.message.color = ThemeColor(theme.colors.textPrimary)
     m.message.font = CreateThemeFont(theme.typography.fonts.regular, theme.typography.sizes.body)
-    ApplyNodeEffect(m.surface, 12, 0, m.surface.color, invalid, invalid, "none", 0)
+    ApplyVisualNodeEffect(m.surface, 12, 0, m.surface.color, invalid, invalid, "none", 0)
 end sub
 
 sub showToast()

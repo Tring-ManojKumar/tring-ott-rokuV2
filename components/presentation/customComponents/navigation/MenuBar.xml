@@ -8,6 +8,7 @@
         <field id="focusedIndex" type="integer" value="0" onChange="updateMenu" />
         <function name="focusMenu" />
         <function name="refreshFocusState" />
+        <function name="syncSelection" />
         <function name="handleMenuKey" />
         <function name="configureMenu" />
         <function name="buildMenuItems" />
@@ -16,14 +17,13 @@
         <function name="cleanup" />
     </interface>
     <children>
-        <Rectangle id="scrim" width="1920" height="1080" color="0x000000FF" opacity="0" />
+        <!-- <Rectangle id="scrim" width="1920" height="1080" color="0x000000FF" opacity="0" /> -->
 
-        <MaskGroup id="panelMask">
-            <Rectangle id="panelSurface" width="260" height="520" />
-        </MaskGroup>
+        <Rectangle id="panelSurface"/>
+
         <Group id="menuRows" />
-        <Label id="scrollUp" text="^" horizAlign="center" vertAlign="center" color="0xFFFFFFFF" />
-        <Label id="scrollDown" text="v" horizAlign="center" vertAlign="center" color="0xFFFFFFFF" />
+        <Label id="scrollUp" text="^" horizAlign="center" vertAlign="center" />
+        <Label id="scrollDown" text="v" horizAlign="center" vertAlign="center" />
     </children>
     <script type="text/brightscript" uri="MenuBar.bs" />
     <script type="text/brightscript" uri="pkg:/utils/theme/Effects.bs" />

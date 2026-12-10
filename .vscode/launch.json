@@ -74,8 +74,9 @@
             "enableDebugProtocol": true,
             "preLaunchTask": "build:tringplay:stage",
             "envFile": "${workspaceFolder}/.env.stage",
-            "host": "10.1.0.191",
-            // "host": "10.138.30.126",
+            // "host": "10.1.0.103",
+            "host": "10.138.30.126",
+            // "host": "10.2.0.177",
             "password": "abcd"
         },
         {
@@ -138,7 +139,8 @@
             "enableDebugProtocol": true,
             "preLaunchTask": "build:ksl:stage",
             "envFile": "${workspaceFolder}/.env.stage",
-            "host": "10.1.0.191",
+            // "host": "10.1.0.103",
+             "host": "10.2.0.177",
             "password": "abcd"
         },
         {

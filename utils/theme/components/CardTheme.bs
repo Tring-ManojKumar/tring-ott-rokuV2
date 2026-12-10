@@ -1,6 +1,6 @@
 import "pkg:/utils/theme/Colors.bs"
-function GetCardTheme(theme as object, variant as string) as object
-    colors = GetThemeColors(theme)
+function getCardTheme(theme as object, variant as string) as object
+    colors = getThemeColors(theme)
     backgroundName = "surface"
     borderName = "surface"
     borderWidth = theme.borders.none
@@ -27,10 +27,10 @@ function GetCardTheme(theme as object, variant as string) as object
         if not hasConfiguredBorderWidth then borderWidth = theme.borders.thin
     end if
     background = 0
-    if backgroundName <> invalid then background = ThemeColor(colors[backgroundName])
+    if backgroundName <> invalid then background = themeColor(colors[backgroundName])
     return {
         background: background,
-        border: ThemeColor(colors[borderName]),
+        border: themeColor(colors[borderName]),
         borderWidth: borderWidth
     }
 end function

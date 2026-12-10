@@ -97,7 +97,7 @@ sub updateButton()
         end if
     end if
     effectBorderColor = ThemeColor(borderColor)
-    ApplyNodeEffect(m.background, radius, 0, effectBorderColor, gradientColors, gradientStops, gradientStyle, gradientAngle)
+    ApplyVisualNodeEffect(m.background, radius, 0, effectBorderColor, gradientColors, gradientStops, gradientStyle, gradientAngle)
 end sub
 
 function resolveHomeButtonColor(value as dynamic) as integer

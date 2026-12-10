@@ -1,10 +1,10 @@
 import "pkg:/utils/theme/Colors.bs"
 
-function GetLabelTheme(theme as object, variant as string) as object
+function getLabelTheme(theme as object, variant as string) as object
     typography = theme.typography
     sizes = typography.sizes
     fonts = typography.fonts
-    colors = GetThemeColors(theme)
+    colors = getThemeColors(theme)
     configured = invalid
     if theme.components <> invalid and theme.components.labels <> invalid
         configured = theme.components.labels[variant]
@@ -19,7 +19,7 @@ function GetLabelTheme(theme as object, variant as string) as object
     end if
     return {
         size: sizes[sizeName],
-        color: ThemeColor(colors[colorName]),
+        color: themeColor(colors[colorName]),
         font: fonts[fontName]
     }
 end function

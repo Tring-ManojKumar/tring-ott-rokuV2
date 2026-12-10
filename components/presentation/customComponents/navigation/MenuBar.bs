@@ -4,7 +4,6 @@ import "pkg:/source/rokuCore/ConfigurationProvider.bs"
 import "pkg:/utils/effects/NodeEffects.bs"
 
 sub init()
-    m.panelMask = m.top.findNode("panelMask")
     m.surface = m.top.findNode("panelSurface")
     m.rowsHost = m.top.findNode("menuRows")
     m.scrollUp = m.top.findNode("scrollUp")
@@ -26,24 +25,8 @@ sub init()
     else
         rebuildRows()
     end if
-    updatePanelBackground(m.top.expanded)
+    m.top.observeField("focusedChild", "onMenuFocusChanged")
     setActiveRoute()
-end sub
-
-sub updatePanelBackground(expanded as boolean)
-    menuTheme = GetTheme().components.menu
-    maskUri = menuTheme.collapsedMaskUri
-    if expanded then maskUri = menuTheme.expandedMaskUri
-    if m.panelMask.maskUri <> maskUri then m.panelMask.maskUri = maskUri
-    m.maskExpanded = expanded
-end sub
-
-sub onPanelWidthAnimationStateChanged(event as object)
-    if event.getData() <> "stopped" then return
-    panelWidth = GetTheme().components.menu.collapsedPanelWidth
-    if m.top.expanded then panelWidth = GetTheme().components.menu.panelWidth
-    if m.surface.width < panelWidth - 1 or m.surface.width > panelWidth + 1 then return
-    if not m.top.expanded then updatePanelBackground(false)
 end sub
 
 function buildMenuItems(appConfig as dynamic) as object
@@ -195,36 +178,29 @@ function getMenuLabel(item as dynamic) as string
     return getMenuString(item, ["label", "title", "name"])
 end function
 
-function getDefaultMenuIcon(label as string) as string
+function findMenuIcon(label as string, focused as boolean) as string
     normalized = LCase(label.Trim())
-    if normalized = "home" then return "pkg:/assets/images/home_icon.png"
-    if normalized = "search" then return "pkg:/assets/images/search_icon.png"
-    if normalized = "switch accounts" then return "pkg:/assets/images/profile_icon.png"
-    if normalized = "switch profile" then return "pkg:/assets/images/profile_icon.png"
-    if normalized = "profile" or normalized = "my account" or normalized = "account"
-        return "pkg:/assets/images/myAccount_icon.png"
-    end if
-    if Instr(1, normalized, "movie") > 0 or Instr(1, normalized, "film") > 0 then return "pkg:/assets/images/movie_icon.png"
-    if Instr(1, normalized, "podcast") > 0 or Instr(1, normalized, "series") > 0
-        return "pkg:/assets/images/webSeries_icon.png"
-    end if
-    if Instr(1, normalized, "live") > 0 then return "pkg:/assets/images/live_icon.png"
+    for each entry in GetTheme().components.menu.icons
+        hit = false
+        if entry.exact = true
+            hit = normalized = entry.match
+        else
+            hit = Instr(1, normalized, entry.match) > 0
+        end if
+        if hit
+            if focused then return entry.focusIcon
+            return entry.icon
+        end if
+    end for
     return ""
 end function
 
+function getDefaultMenuIcon(label as string) as string
+    return findMenuIcon(label, false)
+end function
+
 function getFocusedMenuIcon(label as string) as string
-    normalized = LCase(label.Trim())
-    if normalized = "home" then return "pkg:/assets/images/home_focus_icon.png"
-    if normalized = "search" then return "pkg:/assets/images/search_focus_icon.png"
-    if Instr(1, normalized, "movie") > 0 or Instr(1, normalized, "film") > 0
-        return "pkg:/assets/images/movie_focus_icon.png"
-    end if
-    if Instr(1, normalized, "podcast") > 0 or Instr(1, normalized, "series") > 0
-        return "pkg:/assets/images/webSeries_focus_icon.png"
-    end if
-    if Instr(1, normalized, "live") > 0 then return "pkg:/assets/images/live_focus_icon.png"
-    if Instr(1, normalized, "settings") > 0 then return "pkg:/assets/images/settings_focus_icon.png"
-    return ""
+    return findMenuIcon(label, true)
 end function
 
 sub onAppConfigChanged(event as object)
@@ -248,6 +224,7 @@ end function
 
 sub rebuildRows()
     if m.rowsHost = invalid then return
+    menuTheme = GetTheme().components.menu
     while m.rowsHost.getChildCount() > 0
         m.rowsHost.removeChild(m.rowsHost.getChild(0))
     end while
@@ -263,17 +240,18 @@ sub rebuildRows()
         end if
         if iconUri = "" then iconUri = getDefaultMenuIcon(getMenuLabel(m.items[index]))
         focusIconUri = getFocusedMenuIcon(getMenuLabel(m.items[index]))
+        ' menuTheme = GetTheme()
         iconBackground = CreateObject("roSGNode", "Poster")
-        iconBackground.uri = "pkg:/assets/images/background_focus_icon.png"
-        iconBackground.width = 80
-        iconBackground.height = 80
+        iconBackground.uri = menuTheme.focusBackgroundUri
+        iconBackground.width = menuTheme.focusBackgroundSize
+        iconBackground.height = menuTheme.focusBackgroundSize
         iconBackground.loadDisplayMode = "scaleToFit"
         iconBackground.visible = false
         row.appendChild(iconBackground)
 
         icon = CreateObject("roSGNode", "Poster")
-        icon.width = 32
-        icon.height = 32
+        icon.width = menuTheme.iconWidth
+        icon.height = menuTheme.iconHeight
         icon.translation = [0, 0]
         icon.loadDisplayMode = "scaleToFit"
         icon.visible = iconUri <> ""
@@ -281,8 +259,8 @@ sub rebuildRows()
         row.appendChild(icon)
 
         fallbackIcon = CreateObject("roSGNode", "Label")
-        fallbackIcon.width = 32
-        fallbackIcon.height = 32
+        fallbackIcon.width = menuTheme.iconWidth
+        fallbackIcon.height = menuTheme.iconHeight
         fallbackIcon.translation = [0, 0]
         fallbackIcon.horizAlign = "center"
         fallbackIcon.vertAlign = "center"
@@ -292,9 +270,6 @@ sub rebuildRows()
 
         label = CreateObject("roSGNode", "Label")
         label.id = "menuLabel" + index.ToStr()
-        label.translation = [44, 0]
-        label.width = 138
-        label.height = 32
         label.horizAlign = "left"
         label.vertAlign = "center"
         label.text = getMenuLabel(m.items[index])
@@ -331,6 +306,10 @@ function refreshFocusState() as boolean
 end function
 
 sub setActiveRoute(event = invalid as dynamic)
+    syncSelection()
+end sub
+
+function syncSelection() as boolean
     route = m.top.selectedRoute
     if not isMenuString(route) then route = AppRoutes.HOME
     m.top.focusedIndex = 0
@@ -340,6 +319,11 @@ sub setActiveRoute(event = invalid as dynamic)
             exit for
         end if
     end for
+    updateMenu()
+    return true
+end function
+
+sub onMenuFocusChanged(event as object)
     updateMenu()
 end sub
 
@@ -355,7 +339,7 @@ sub updateMenu(event = invalid as dynamic)
     rowHeight = menuTheme.rowHeight
     rowGap = menuTheme.rowGap
     contentHeight = 0
-    screenHeight = 1080
+    screenHeight = menuTheme.designHeight
     scene = m.top.getScene()
     if scene <> invalid
         sceneHeight = scene.height
@@ -371,46 +355,25 @@ sub updateMenu(event = invalid as dynamic)
     previousPanelHeight = m.currentPanelHeight
     m.currentPanelHeight = panelHeight
     m.top.translation = [m.top.translation[0], (screenHeight - panelHeight) / 2]
+    heightChanged = previousPanelHeight <> panelHeight
     panelTransition = m.layoutExpanded <> invalid and m.layoutExpanded <> m.top.expanded
+    animating = m.menuTransitionAnimation <> invalid and m.menuTransitionAnimation.state = "running"
+
     if m.layoutExpanded = invalid
-        m.top.width = panelWidth
-        m.surface.width = panelWidth
-        m.top.height = panelHeight
-        m.panelMask.maskSize = [panelWidth, panelHeight]
-        updatePanelBackground(m.top.expanded)
-    else if panelTransition
-        animate = RokuCore.ShouldAnimateNodeEffects(m.global)
-        if animate
-            if m.top.expanded then updatePanelBackground(true)
-            animateMenuTransition(panelWidth, panelHeight, 0.28)
+        setPanelSize(panelWidth, panelHeight)
+    else if panelTransition or heightChanged
+        if RokuCore.ShouldAnimateNodeEffects(m.global)
+            m.top.height = panelHeight
+            applyPanelShape(panelWidth, panelHeight)
+            animateMenuTransition(panelWidth, panelHeight, menuTheme.transitionDuration)
         else
-            if m.menuTransitionAnimation <> invalid
-                m.menuTransitionAnimation.unobserveField("state")
-                m.menuTransitionAnimation.control = "stop"
-                m.top.removeChild(m.menuTransitionAnimation)
-                m.menuTransitionAnimation = invalid
-            end if
-            m.top.width = panelWidth
-            m.surface.width = panelWidth
-            m.panelMask.maskSize = [panelWidth, panelHeight]
-            updatePanelBackground(m.top.expanded)
+            stopMenuTransition()
+            setPanelSize(panelWidth, panelHeight)
         end if
-    else if m.menuTransitionAnimation = invalid or m.menuTransitionAnimation.state <> "running"
-        m.top.width = panelWidth
-        m.surface.width = panelWidth
-        m.panelMask.maskSize = [panelWidth, panelHeight]
-    else if previousPanelHeight <> panelHeight
-        m.panelMask.maskSize = [m.surface.width, panelHeight]
-        animateMenuTransition(panelWidth, panelHeight, 0.28)
+    else if not animating
+        setPanelSize(panelWidth, panelHeight)
     end if
-    if previousPanelHeight <> panelHeight and m.maskExpanded <> invalid then updatePanelBackground(m.maskExpanded)
     m.layoutExpanded = m.top.expanded
-    m.top.height = panelHeight
-    m.surface.height = panelHeight
-    m.surface.color = ThemeColor(colors[menuTheme.background])
-    surfaceOpacity = menuTheme.backgroundOpacity / menuTheme.maskOpacity
-    if surfaceOpacity > 1 then surfaceOpacity = 1
-    m.surface.opacity = surfaceOpacity
     m.scrollUp.visible = false
     m.scrollDown.visible = false
     if rowCount = 0
@@ -422,8 +385,7 @@ sub updateMenu(event = invalid as dynamic)
     visibleCount = rowCount
     startY = menuTheme.paddingTop
     if overflow
-        ' Leave room for the indicators and the 80px glow around the edge rows.
-        indicatorSpace = 20
+        indicatorSpace = menuTheme.indicatorSpace
         availableHeight = availableHeight - indicatorSpace * 2
         visibleCount = Int((availableHeight + rowGap) / (rowHeight + rowGap))
         if visibleCount < 1 then visibleCount = 1
@@ -438,11 +400,15 @@ sub updateMenu(event = invalid as dynamic)
     m.scrollDown.visible = overflow and m.firstVisibleIndex + visibleCount < rowCount
     m.scrollUp.width = panelWidth
     m.scrollDown.width = panelWidth
-    m.scrollUp.height = 16
-    m.scrollDown.height = 16
-    m.scrollUp.translation = [0, 8]
-    m.scrollDown.translation = [0, panelHeight - 24]
-    m.scrollUp.font = CreateThemeFont(theme.typography.fonts.semibold, 18)
+    m.scrollUp.height = menuTheme.indicatorHeight
+    m.scrollDown.height = menuTheme.indicatorHeight
+    m.scrollUp.translation = [0, menuTheme.indicatorTop]
+    m.scrollDown.translation = [0, panelHeight - menuTheme.indicatorBottom]
+    m.scrollUp.text = menuTheme.indicatorUpText
+    m.scrollDown.text = menuTheme.indicatorDownText
+    m.scrollUp.color = ThemeColor(colors[menuTheme.indicatorColor])
+    m.scrollDown.color = m.scrollUp.color
+    m.scrollUp.font = CreateThemeFont(theme.typography.fonts.semibold, menuTheme.indicatorFontSize)
     m.scrollDown.font = m.scrollUp.font
     rowWidth = panelWidth - menuTheme.paddingHorizontal * 2
     rowX = menuTheme.paddingHorizontal
@@ -462,25 +428,25 @@ sub updateMenu(event = invalid as dynamic)
         rowData.label.height = rowHeight
         rowData.label.visible = m.top.expanded
         rowData.label.font = CreateThemeFont(theme.typography.fonts.medium, menuTheme.fontSize)
-        isFocused = m.top.hasFocus() and index = m.top.focusedIndex
+        'for menuDestination focus
+        ' isFocused = m.top.hasFocus() and index = m.top.focusedIndex
+        isFocused = m.top.hasFocus() and m.top.expanded and index = m.top.focusedIndex
         isActiveRoute = rowData.route = m.top.selectedRoute
+        selectedColor = ThemeColor(colors[menuTheme.selectedText])
+        activeColor = ThemeColor(colors[menuTheme.activeText])
         if isFocused
-            selectedColor = ThemeColor(colors[menuTheme.selectedText])
-            if animateLabel
-                rowData.labelColorAnimation = RokuCore.ApplyNodeEffect(m.top, rowData.labelColorAnimation, rowData.label, "color", rowData.label.color, selectedColor, 0.2, true)
-                rowData.labelOpacityAnimation = RokuCore.ApplyNodeEffect(m.top, rowData.labelOpacityAnimation, rowData.label, "opacity", rowData.label.opacity, 1, 0.2, true)
-            else
-                rowData.label.color = selectedColor
-                rowData.label.opacity = 1
-            end if
+            targetColor = selectedColor
+            targetOpacity = 1
         else
-            if animateLabel and index = m.lastRenderedIndex
-                rowData.labelColorAnimation = RokuCore.ApplyNodeEffect(m.top, rowData.labelColorAnimation, rowData.label, "color", rowData.label.color, normalTextColor, 0.2, true)
-                rowData.labelOpacityAnimation = RokuCore.ApplyNodeEffect(m.top, rowData.labelOpacityAnimation, rowData.label, "opacity", rowData.label.opacity, menuTheme.inactiveOpacity, 0.2, true)
-            else
-                rowData.label.color = normalTextColor
-                rowData.label.opacity = menuTheme.inactiveOpacity
-            end if
+            targetColor = normalTextColor
+            targetOpacity = menuTheme.inactiveOpacity
+        end if
+        if animateLabel and (isFocused or index = m.lastRenderedIndex)
+            rowData.labelColorAnimation = RokuCore.AnimateNodeField(m.top, rowData.labelColorAnimation, rowData.label, "color", rowData.label.color, targetColor, menuTheme.focusDuration, true)
+            rowData.labelOpacityAnimation = RokuCore.AnimateNodeField(m.top, rowData.labelOpacityAnimation, rowData.label, "opacity", rowData.label.opacity, targetOpacity, menuTheme.focusDuration, true)
+        else
+            rowData.label.color = targetColor
+            rowData.label.opacity = targetOpacity
         end if
 
         iconUri = rowData.iconUri
@@ -490,30 +456,29 @@ sub updateMenu(event = invalid as dynamic)
         rowData.icon.uri = iconUri
         rowData.icon.visible = iconUri <> ""
         rowData.fallbackIcon.visible = iconUri = ""
-        rowData.icon.blendColor = ThemeColor(colors[menuTheme.text])
-        rowData.icon.opacity = menuTheme.inactiveOpacity
-        rowData.fallbackIcon.color = ThemeColor(colors[menuTheme.text])
-        rowData.fallbackIcon.opacity = menuTheme.inactiveOpacity
+        iconColor = normalTextColor
+        iconOpacity = menuTheme.inactiveOpacity
         if isFocused
-            rowData.icon.blendColor = ThemeColor(colors[menuTheme.selectedText])
-            rowData.icon.opacity = 1
-            rowData.fallbackIcon.color = ThemeColor(colors[menuTheme.selectedText])
-            rowData.fallbackIcon.opacity = 1
+            iconColor = selectedColor
+            iconOpacity = 1
         else if isActiveRoute
-            rowData.icon.blendColor = &hFFFFFFFF
-            rowData.icon.opacity = 1
-            rowData.fallbackIcon.color = &hFFFFFFFF
-            rowData.fallbackIcon.opacity = 1
+            iconColor = activeColor
+            iconOpacity = 1
         end if
+        rowData.icon.blendColor = iconColor
+        rowData.icon.opacity = iconOpacity
+        rowData.fallbackIcon.color = iconColor
+        rowData.fallbackIcon.opacity = iconOpacity
+
         rowData.iconBackground.visible = isFocused or isActiveRoute
-        rowData.iconBackground.blendColor = rowData.icon.blendColor
-        rowData.iconBackground.opacity = rowData.icon.opacity
+        rowData.iconBackground.blendColor = iconColor
+        rowData.iconBackground.opacity = iconOpacity
         if m.top.expanded
-            rowData.label.translation = [menuTheme.iconSize + menuTheme.iconLabelGap, 0]
-            rowData.label.width = rowWidth - menuTheme.iconSize - menuTheme.iconLabelGap
+            rowData.label.translation = [menuTheme.iconWidth + menuTheme.iconLabelGap, 0]
+            rowData.label.width = rowWidth - menuTheme.iconWidth - menuTheme.iconLabelGap
             rowData.icon.translation = [0, (rowHeight - rowData.icon.height) / 2]
             rowData.fallbackIcon.translation = [0, 0]
-            rowData.fallbackIcon.width = menuTheme.iconSize
+            rowData.fallbackIcon.width = menuTheme.iconWidth
         else
             rowData.icon.translation = [(rowWidth - rowData.icon.width) / 2, (rowHeight - rowData.icon.height) / 2]
             rowData.fallbackIcon.translation = [0, 0]
@@ -541,22 +506,33 @@ sub animateMenuTransition(targetWidth as float, targetHeight as float, duration 
     rootWidth.fieldToInterp = "width"
     rootWidth.key = [0.0, 1.0]
     rootWidth.keyValue = [m.top.width, targetWidth]
+    surfaceHeight = anim.createChild("FloatFieldInterpolator")
+    surfaceHeight.fieldToInterp = "panelSurface.height"
+    surfaceHeight.key = [0.0, 1.0]
+    surfaceHeight.keyValue = [m.surface.height, targetHeight]
     surfaceWidth = anim.createChild("FloatFieldInterpolator")
     surfaceWidth.fieldToInterp = "panelSurface.width"
     surfaceWidth.key = [0.0, 1.0]
     surfaceWidth.keyValue = [m.surface.width, targetWidth]
-    maskSize = anim.createChild("Vector2DFieldInterpolator")
-    maskSize.fieldToInterp = "panelMask.maskSize"
-    maskSize.key = [0.0, 1.0]
-    maskSize.keyValue = [m.panelMask.maskSize, [targetWidth, targetHeight]]
     m.top.appendChild(anim)
-    anim.observeField("state", "onPanelWidthAnimationStateChanged")
     m.menuTransitionAnimation = anim
     anim.control = "start"
 end sub
 
+function menuColor(colorKey as string, opacity as float) as integer
+    base = ThemeColor(GetTheme().colors[colorKey])
+    alpha = Int((base and &hFF) * opacity + 0.5)
+    return (base and &hFFFFFF00) or alpha
+end function
+
 function handleMenuKey(key as string, press = true as boolean) as boolean
     if not press then return false
+    if key = "up" or key = "down"
+        if not m.top.expanded
+            m.top.expanded = true
+            return true
+        end if
+    end if
     if key = "up"
         if m.top.focusedIndex > 0 then m.top.focusedIndex = m.top.focusedIndex - 1
         return true
@@ -668,6 +644,32 @@ function buildMenuDestinationEvent(events as object, route as string, params as 
     return events.replace(route, params)
 end function
 
+sub applyPanelShape(width as float, height as float)
+    menuTheme = GetTheme().components.menu
+    shorter = width
+    if height < shorter then shorter = height
+    radius = menuTheme.cornerRadius
+    if radius > shorter / 2 then radius = shorter / 2
+
+    m.surface.color = menuColor(menuTheme.surfaceColor, menuTheme.surfaceOpacity)
+    borderColor = menuColor(menuTheme.borderColor, menuTheme.borderOpacity)
+    m.useEffect = applyVisualNodeEffect(m.surface, radius, menuTheme.borderWidth, borderColor, invalid, invalid, "none", 0)
+end sub
+
+sub setPanelSize(width as float, height as float)
+    m.top.width = width
+    m.top.height = height
+    m.surface.width = width
+    m.surface.height = height
+    applyPanelShape(width, height)
+end sub
+
+sub stopMenuTransition()
+    if m.menuTransitionAnimation = invalid then return
+    m.menuTransitionAnimation.control = "stop"
+    m.top.removeChild(m.menuTransitionAnimation)
+    m.menuTransitionAnimation = invalid
+end sub
 sub cleanup()
     if m.global <> invalid then m.global.unobserveField("appConfig")
 end sub

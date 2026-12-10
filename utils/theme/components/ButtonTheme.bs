@@ -1,7 +1,7 @@
 import "pkg:/utils/theme/Colors.bs"
 
-function GetButtonTheme(theme as object, variant as string, state as string) as object
-    colors = GetThemeColors(theme)
+function getButtonTheme(theme as object, variant as string, state as string) as object
+    colors = getThemeColors(theme)
     configured = invalid
     if theme <> invalid
         if theme.components <> invalid

@@ -131,7 +131,7 @@ namespace tests.dataLayer
                 isUserAuthenticated: true
                 authenticationState: { status: "AUTHENTICATED", isAuthenticated: true, isGuest: false }
             }
-            RokuCore.SetGuestAuthenticationState(globalNode, repository)
+            RokuCore.setGuestAuthenticationState(globalNode, repository)
             m.assertFalse(source.values.doesExist("user_token"))
             remaining = ParseJson(source.values.series_last_episode)
             m.assertTrue(remaining.doesExist("GUEST"))
@@ -141,7 +141,7 @@ namespace tests.dataLayer
             m.assertEqual(globalNode.refresh_token, "")
             m.assertEqual(globalNode.customerId, "")
             m.assertFalse(globalNode.isUserAuthenticated)
-            m.assertEqual(RokuCore.GetRuntimeAccessToken(globalNode), "")
+            m.assertEqual(RokuCore.getRuntimeAccessToken(globalNode), "")
         end function
 
         @it("clears user_token, configUrl, and guest progress on logout")
@@ -170,7 +170,7 @@ namespace tests.dataLayer
                 user_access_token: "prior-user"
                 authenticationState: { status: "AUTHENTICATED", isAuthenticated: true, isGuest: false }
             }
-            m.assertFalse(RokuCore.ClearAuthenticatedState(globalNode, repository))
+            m.assertFalse(RokuCore.clearAuthenticatedState(globalNode, repository))
             m.assertTrue(globalNode.isUserAuthenticated)
             m.assertEqual(globalNode.user_access_token, "prior-user")
         end function

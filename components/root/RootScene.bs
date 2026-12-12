@@ -416,7 +416,7 @@ function isAuthenticationEnabled(resolved as dynamic) as boolean
     return authentication.is_authentication_enabled = true
 end function
 
-sub routeUnpersistedAuthentication(resolvedNode as dynamic)
+sub routeUnpersistedAuthentication(resolvedNode as dynamic, onboardingJustCompleted = false as boolean)
     stateRepository = new DataLayer.StartupStateRepositoryImpl()
     onboardingUseCase = new Domain.ResolveOnboardingUseCase(stateRepository)
     decision = onboardingUseCase.execute(resolvedNode.resolvedConfig, resolvedNode.flags)
@@ -433,7 +433,9 @@ sub routeUnpersistedAuthentication(resolvedNode as dynamic)
     end if
     appLogInfo("RootScene", "Onboarding decision configId=" + decision.configId + " firebaseProject=" + projectId + " enabled=" + enabledText + " completed=" + completedText + " slideCount=" + decision.slides.Count().ToStr() + " show=" + showText)
 
-    if decision.shouldShow
+    if decision.shouldShow and not onboardingJustCompleted
+        ' The onboarding video must start after releasing Roku's single video decoder.
+        m.splashScreen.callFunc("stopVideoPlayback")
         firebaseTheme = {}
         remoteTheme = invalid
         if resolvedNode.resolvedConfig <> invalid then remoteTheme = resolvedNode.resolvedConfig.remote
@@ -461,6 +463,18 @@ sub routeUnpersistedAuthentication(resolvedNode as dynamic)
     allowSignIn = true
     allowSignUp = canShowSignUpButton(resolvedNode.resolvedConfig)
     RokuCore.setConfigurationStatus(resolvedNode, "AUTHENTICATION_REQUIRED")
+
+    ' When QR auth is enabled, use the QR activation screen as the auth landing page.
+    if allowQr
+        handled = m.framework.replace(AppRoutes.QR_AUTH)
+        if handled
+            observeActiveScreenReadiness()
+        else
+            showConfigurationFailure("QR authentication navigation could not be initialized.")
+        end if
+        return
+    end if
+
     handled = m.framework.replace(AppRoutes.LOGIN_DECIDER, {
         allowQr: allowQr
         allowGuest: allowGuest
@@ -614,6 +628,7 @@ sub onNavigationEventChanged(event as object)
         showDebugNetworkError()
         return
     end if
+    previousRoute = m.framework.getCurrentRoute()
     handled = m.framework.handleEvent(navigationEvent)
     if not handled then appLogError("RootScene", "Navigation event was rejected: " + m.framework.getLastError())
     if handled
@@ -622,7 +637,9 @@ sub onNavigationEventChanged(event as object)
         currentRoute = m.framework.getCurrentRoute()
         if currentRoute <> invalid and currentRoute.route = AppRoutes.AUTH_CHECK
             if m.authenticationRestoreCompleted
-                routeUnpersistedAuthentication(GetGlobalAA())
+                onboardingJustCompleted = false
+                if previousRoute <> invalid then onboardingJustCompleted = previousRoute.route = AppRoutes.ONBOARDING
+                routeUnpersistedAuthentication(GetGlobalAA(), onboardingJustCompleted)
             else
                 startAuthenticationRestore()
             end if

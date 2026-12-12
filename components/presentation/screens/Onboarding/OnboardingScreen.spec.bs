@@ -20,5 +20,37 @@ namespace tests.components
             m.assertEqual(event.type, "reset")
             m.assertEqual(event.route, "home")
         end function
+
+        @describe("market media")
+        @it("assigns the selected market image to the onboarding poster")
+        function rendersMarketImage()
+            imageUrl = "https://example.test/ksl-landing.png"
+            m.top.navigationParams = {
+                slides: []
+                media: { type: "image", uri: imageUrl, fallbackImage: "" }
+                configId: "jbeorebm"
+            }
+
+            m.assertTrue(m.top.isReady)
+            m.assertEqual(m.top.findNode("mediaImage").uri, imageUrl)
+            m.assertTrue(m.top.findNode("mediaImage").visible)
+            m.assertFalse(m.top.findNode("featureVideo").visible)
+        end function
+
+        @it("assigns an HLS video and strips query parameters when determining its format")
+        function rendersMarketVideo()
+            videoUrl = "https://example.test/onboarding.m3u8?market=ksl"
+            m.top.navigationParams = {
+                slides: []
+                media: { type: "video", uri: videoUrl, fallbackImage: "pkg:/fallback.png" }
+                configId: "jbeorebm"
+            }
+
+            video = m.top.findNode("featureVideo")
+            m.assertTrue(m.top.isReady)
+            m.assertEqual(video.content.url, videoUrl)
+            m.assertEqual(video.content.streamFormat, "hls")
+            m.assertFalse(m.top.findNode("mediaImage").visible)
+        end function
     end class
 end namespace

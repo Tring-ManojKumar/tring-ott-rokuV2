@@ -4,6 +4,7 @@
         <field id="splashConfig" type="assocarray" onChange="onSplashConfigChanged" />
         <field id="errorText" type="string" value="" onChange="onErrorTextChanged" />
         <function name="applyTheme" />
+        <function name="stopVideoPlayback" />
     </interface>
     <children>
         <Rectangle id="background" width="1920" height="1080" />

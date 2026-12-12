@@ -6,7 +6,7 @@ import "pkg:/data/api/NetworkStatus.bs"
 
 namespace OnboardingMode
     ' TEMPORARY: revert to false to restore the existing auth-check route after onboarding.
-    const TEMPORARY_GUEST_LANDING_BYPASS = true
+    const TEMPORARY_GUEST_LANDING_BYPASS = false
 end namespace
 
 sub init()

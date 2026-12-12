@@ -123,6 +123,8 @@ namespace tests.domain
             m.assertEqual(firstLaunch.slides.Count(), 3)
             m.assertEqual(firstLaunch.slides[0].image_uri, flags.images.onBording1)
             m.assertEqual(firstLaunch.slides[2].localizationKey, "PAGE_3")
+            m.assertEqual(firstLaunch.media.type, "image")
+            m.assertEqual(firstLaunch.media.uri, flags.images.onBording1)
 
             repository.completed = true
             subsequentLaunch = useCase.execute(resolved, flags)
@@ -147,11 +149,10 @@ namespace tests.domain
             m.assertTrue(decision.shouldShow)
             m.assertEqual(decision.media.type, "video")
             m.assertEqual(decision.media.uri, "https://cdn.example.test/onboarding.mp4")
-            m.assertEqual(decision.media.fallbackImage, "pkg:/assets/onboarding.png")
         end function
 
-        @it("uses the asset splash video when the API video is empty")
-        function assetVideoFallback()
+        @it("uses the first onboarding image when the API video is empty")
+        function onboardingImageFallback()
             useCase = new Domain.ResolveOnboardingUseCase(new FakeStartupStateRepositoryForOnboarding())
             decision = useCase.execute({
                 configId: "market-config"
@@ -159,25 +160,6 @@ namespace tests.domain
                 platforms: {}
                 rokuConfig: { onboarding_video: " " }
             }, {
-                assets: { splash_video: "pkg:/assets/splash.mp4" }
-                onboardingImage: ["pkg:/assets/onboarding.png"]
-            })
-
-            m.assertEqual(decision.media.type, "video")
-            m.assertEqual(decision.media.uri, "pkg:/assets/splash.mp4")
-            m.assertEqual(decision.media.fallbackImage, "pkg:/assets/onboarding.png")
-        end function
-
-        @it("uses the first onboarding image when both video sources are empty")
-        function onboardingImageFallback()
-            useCase = new Domain.ResolveOnboardingUseCase(new FakeStartupStateRepositoryForOnboarding())
-            decision = useCase.execute({
-                configId: "market-config"
-                featureFlags: { is_onboarding_screen_enabled: true }
-                platforms: {}
-                rokuConfig: { onboarding_video: "" }
-            }, {
-                assets: { splash_video: "" }
                 onboardingImage: ["https://cdn.example.test/onboarding.png", "https://cdn.example.test/other.png"]
             })
 

@@ -61,37 +61,38 @@ namespace Domain
             if onboardingVideo = "" and remote <> invalid then onboardingVideo = m.stringValue(remote.onboarding_video)
             if onboardingVideo = "" then onboardingVideo = m.stringValue(resolvedConfiguration.onboarding_video)
 
+            if m.isValidMediaUri(onboardingVideo)
+                ' Keep onboarding artwork out of the video experience, including playback failure.
+                return { type: "video", uri: onboardingVideo, fallbackImage: "" }
+            end if
+
+            ' TEMPORARY (disabled)
+            ' splashVideo = m.splashVideo()
+            ' if splashVideo <> ""
+            '     return { type: "video", uri: splashVideo, fallbackImage: "" }
+            ' end if
+
             fallbackImage = m.onboardingImage(marketFlags, slides)
-            if onboardingVideo <> ""
-                return { type: "video", uri: onboardingVideo, fallbackImage: fallbackImage }
-            end if
-
-            splashVideo = m.splashVideo(marketFlags)
-            if splashVideo <> ""
-                return { type: "video", uri: splashVideo, fallbackImage: fallbackImage }
-            end if
-
             return { type: "image", uri: fallbackImage, fallbackImage: "" }
         end function
 
-        private function splashVideo(marketFlags as dynamic) as string
-            flagsAssets = invalid
-            if marketFlags <> invalid then flagsAssets = marketFlags.assets
-            video = ""
-            if flagsAssets <> invalid then video = m.stringValue(flagsAssets.splash_video)
-            if video = "" and flagsAssets <> invalid and flagsAssets.images <> invalid
-                video = m.stringValue(flagsAssets.images.splash_video)
-            end if
+        private function splashVideo() as string
+            ' The `splash` asset can also be an image, so only accept known video extensions.
+            splashAsset = m.stringValue(RokuCore.getAssetPath("images", "splash"))
+            if m.isVideoUri(splashAsset) then return splashAsset
+            return ""
+        end function
 
-            runtime = RokuCore.getRuntimeConfiguration()
-            runtimeAssets = invalid
-            if runtime <> invalid then runtimeAssets = runtime.assets
-            if video = "" and runtimeAssets <> invalid then video = m.stringValue(runtimeAssets.splash_video)
-            if video = "" and runtimeAssets <> invalid and runtimeAssets.images <> invalid
-                video = m.stringValue(runtimeAssets.images.splash_video)
-            end if
-            if video = "" then video = m.stringValue(RokuCore.getAssetPath("images", "splash_video"))
-            return video
+        private function isValidMediaUri(uri as string) as boolean
+            lowerUri = LCase(uri.Trim())
+            return Left(lowerUri, 7) = "http://" or Left(lowerUri, 8) = "https://" or Left(lowerUri, 5) = "pkg:/"
+        end function
+
+        private function isVideoUri(uri as string) as boolean
+            cleanUri = LCase(uri)
+            queryIndex = Instr(1, cleanUri, "?")
+            if queryIndex > 0 then cleanUri = Left(cleanUri, queryIndex - 1)
+            return Right(cleanUri, 4) = ".mp4" or Right(cleanUri, 5) = ".m3u8" or Right(cleanUri, 4) = ".mpd"
         end function
 
         private function onboardingImage(marketFlags as dynamic, slides as object) as string

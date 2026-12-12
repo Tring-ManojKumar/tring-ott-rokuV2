@@ -56,6 +56,11 @@ sub configureSplash(splashConfig as dynamic)
     end if
 end sub
 
+function stopVideoPlayback() as boolean
+    if m.video <> invalid then m.video.control = "stop"
+    return true
+end function
+
 sub onBrandLoadStatusChanged(event as object)
     if event.getData() <> "failed" then return
     m.brand.visible = false

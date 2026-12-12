@@ -20,18 +20,34 @@ namespace DataLayer
 
         override function hasCompletedOnboarding(configId as string) as boolean
             key = m.onboardingRegistryKey(configId)
-            if key = "" then return false
+            if key = ""
+                return false
+            end if
             value = m.dataSource.read(m.sectionName, key, "")
-            ' V1 writes "false" when onboarding was completed. Its decision
-            ' treats any existing non-empty value as already seen.
+            ' m.printOnboardingSection()
             return value <> invalid and value.ToStr() <> ""
         end function
 
         override function markOnboardingCompleted(configId as string) as boolean
             key = m.onboardingRegistryKey(configId)
             if key = "" then return false
-            return m.dataSource.write(m.sectionName, key, "false")
+            written = m.dataSource.write(m.sectionName, key, "false")
+            ' m.printOnboardingSection()
+            return written
         end function
+
+        ' TEMPORARY DIAGNOSTIC: lists the stored keys; auth/token keys are never printed with values.
+        ' private sub printOnboardingSection()
+        '     keys = m.dataSource.getRegistryKeyNames(m.sectionName)
+        '     for each storedKey in keys
+        '         lowerKey = LCase(storedKey)
+        '         if Instr(1, lowerKey, "token") > 0 or Instr(1, lowerKey, "session") > 0 or Instr(1, lowerKey, "password") > 0
+        '             print "[ONBOARDING-REG]   " + storedKey + " = [REDACTED]"
+        '         else
+        '             print "[ONBOARDING-REG]   " + storedKey + " = " + m.dataSource.read(m.sectionName, storedKey, "").ToStr()
+        '         end if
+        '     end for
+        ' end sub
 
         override function readUserSession() as dynamic
             raw = m.dataSource.read(m.sectionName, "user_token", invalid)
@@ -136,7 +152,8 @@ namespace DataLayer
             bytes = CreateObject("roByteArray")
             bytes.FromAsciiString("OnboardingScreen" + configId)
             digest = CreateObject("roEVPDigest")
-            if not digest.Setup("sha1") then return ""
+            ' Setup returns 0 on success.
+            if digest.Setup("sha1") <> 0 then return ""
             return digest.Process(bytes)
         end function
 

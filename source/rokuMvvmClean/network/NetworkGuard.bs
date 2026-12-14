@@ -10,7 +10,7 @@ class NetworkGuard
 
     public function check() as object
         if m.status.isOnline() then return { ok: true, error: invalid }
-        return { ok: false, error: CreateFrameworkError("OFFLINE", "Roku reports no network link", "Check your connection and try again.", true) }
+        return { ok: false, error: createFrameworkError("OFFLINE", "Roku reports no network link", "Check your connection and try again.", true) }
     end function
 end class
 end namespace

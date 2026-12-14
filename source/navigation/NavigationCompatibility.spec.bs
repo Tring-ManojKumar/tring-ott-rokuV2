@@ -1,3 +1,5 @@
+import "pkg:/source/navigation/AppRoutes.bs"
+
 namespace tests.navigation
 
     class NavigationCompatibilitySpy
@@ -237,6 +239,19 @@ namespace tests.navigation
             m.assertEqual(resetEvent.route, legacyReset.route)
             m.assertEqual(resetEvent.params.source, legacyReset.params.source)
             m.assertCalls(spy, ["navigate", "back", "replace", "reset"])
+        end function
+
+        @it("replaces the onboarding auth-check placeholder so back cannot reopen onboarding")
+        function onboardingAuthCheckDoesNotRemainInBackStack()
+            stack = new RokuMvvmClean.RokuMvvmNavigationStack()
+            stack.push(AppRoutes.AUTH_CHECK)
+            stack.replace(AppRoutes.ONBOARDING)
+            stack.replace(AppRoutes.AUTH_CHECK)
+            stack.replace(AppRoutes.LOGIN_DECIDER)
+
+            m.assertEqual(stack.getSize(), 1)
+            m.assertFalse(stack.canGoBack())
+            m.assertEqual(stack.getCurrentRoute().route, AppRoutes.LOGIN_DECIDER)
         end function
 
         private sub assertCalls(spy as dynamic, expected as object)

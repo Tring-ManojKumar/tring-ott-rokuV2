@@ -1,0 +1,228 @@
+import "pkg:/source/navigation/AppRoutes.bs"
+import "pkg:/source/navigation/NavigationEvents.bs"
+
+sub init()
+    m.menuBar = m.top.findNode("menuBar")
+    m.title = m.top.findNode("pageTitle")
+    m.description = m.top.findNode("pageDescription")
+    m.contentGrid = m.top.findNode("destinationRows")
+    m.loading = m.top.findNode("destinationLoading")
+    m.playlistTask = m.top.findNode("playlistTask")
+    m.requestController = m.top.findNode("requestController")
+    m.cleanedUp = false
+    m.pendingPlaylistRun = false
+    m.top.observeField("focusedChild", "onFocusedChildChanged")
+    m.playlistTask.observeField("content", "onPlaylistContentChanged")
+    m.playlistTask.observeField("requestState", "onPlaylistStateChanged")
+    m.playlistTask.observeField("errorMessage", "onPlaylistErrorChanged")
+    m.playlistTask.observeField("state", "onPlaylistTaskStateChanged")
+    m.requestController.requestTask = m.playlistTask
+    m.requestController.observeField("fallbackVisible", "onFallbackVisibilityChanged")
+    m.requestController.observeField("retryRequested", "onRetryRequested")
+    m.requestController.observeField("secondaryRequested", "onSecondaryRequested")
+    m.requestController.observeField("requestState", "onRequestStateChanged")
+    globalNode = GetGlobalAA()
+    if m.menuBar <> invalid and globalNode <> invalid and globalNode.appConfig <> invalid
+        m.menuBar.callFunc("configureMenu", globalNode.appConfig)
+    end if
+    if m.top.navigationParams <> invalid then applyNavigationParams(m.top.navigationParams)
+end sub
+
+sub onNavigationParamsChanged(event as object)
+    applyNavigationParams(event.getData())
+end sub
+
+sub applyNavigationParams(params as dynamic)
+    if params = invalid then return
+    if params.appConfig <> invalid then m.menuBar.callFunc("configureMenu", params.appConfig)
+    if params.title <> invalid and params.title.ToStr() <> "" then m.title.text = params.title.ToStr()
+    if params.menuRoute <> invalid and params.menuRoute.ToStr() <> ""
+        m.menuBar.selectedRoute = params.menuRoute.ToStr()
+    else
+        m.menuBar.selectedRoute = AppRoutes.HOME
+    end if
+    playlistUrl = params.playlistUrl
+    if playlistUrl <> invalid and playlistUrl.ToStr() <> ""
+        startPlaylistRequest(playlistUrl.ToStr())
+    else
+        m.description.visible = true
+        destinationKind = params.destinationKind
+        if destinationKind = "search"
+            m.description.text = "Search is configured as a menu destination."
+        else if destinationKind = "profile"
+            m.description.text = "Profile is selected."
+        else if destinationKind = "switchProfile"
+            m.description.text = "Switch accounts."
+        else
+            m.description.text = "This menu item does not have a configured playlist."
+        end if
+        m.top.isReady = true
+    end if
+end sub
+
+sub startPlaylistRequest(playlistUrl as string)
+    m.playlistUrl = playlistUrl
+    m.loading.visible = true
+    m.loading.isSpinning = true
+    m.description.visible = true
+    m.description.text = "Loading..."
+    m.contentGrid.visible = false
+    m.playlistTask.playlistUrl = playlistUrl
+    m.playlistTask.appConfig = invalid
+    globalNode = GetGlobalAA()
+    m.playlistTask.isAuthenticated = false
+    if globalNode <> invalid and globalNode.authenticationState <> invalid
+        m.playlistTask.isAuthenticated = globalNode.authenticationState.isAuthenticated
+    end if
+    requestPlaylistTaskRun()
+end sub
+
+sub onRequestStateChanged(event as object)
+    isLoading = event.getData() = "LOADING"
+    m.loading.visible = isLoading
+    m.loading.isSpinning = isLoading
+end sub
+
+sub requestPlaylistTaskRun()
+    previousTaskState = m.playlistTask.state
+    if previousTaskState = "run" or previousTaskState = "done"
+        m.pendingPlaylistRun = true
+        m.playlistTask.control = "STOP"
+    else
+        m.pendingPlaylistRun = false
+        m.playlistTask.control = "RUN"
+    end if
+end sub
+
+sub onPlaylistTaskStateChanged(event as object)
+    if m.cleanedUp then return
+    state = event.getData()
+    if state = "done" and m.pendingPlaylistRun
+        m.playlistTask.control = "STOP"
+    else if state = "stop" and m.pendingPlaylistRun
+        m.pendingPlaylistRun = false
+        m.playlistTask.control = "RUN"
+    end if
+end sub
+
+sub onPlaylistContentChanged(event as object)
+    content = event.getData()
+    if content = invalid or content.getChildCount() = 0 then return
+    m.contentGrid.content = content
+    m.contentGrid.jumpToRowItem = [0, 0]
+    m.contentGrid.visible = true
+    m.description.visible = false
+end sub
+
+sub onPlaylistStateChanged(event as object)
+    state = event.getData()
+    if state = "SUCCESS"
+        m.top.isReady = true
+    else if state = "EMPTY"
+        m.description.text = "No content available."
+        m.description.visible = true
+        m.top.isReady = true
+    else if state = "ERROR" or state = "OFFLINE"
+        message = m.playlistTask.errorMessage
+        if message = invalid or message = "" then message = "Unable to load this section."
+        m.description.text = message
+        m.description.visible = true
+        m.top.isReady = true
+    end if
+end sub
+
+sub onPlaylistErrorChanged(event as object)
+    message = event.getData()
+    if message <> invalid and message <> "" then m.description.text = message
+end sub
+
+function setInitialFocus() as boolean
+    if m.requestController <> invalid and m.requestController.fallbackVisible
+        return m.requestController.callFunc("focusInitialAction")
+    end if
+    params = m.top.navigationParams
+    if params <> invalid and params.focusContent = true and m.contentGrid.visible and m.contentGrid.content <> invalid and m.contentGrid.content.getChildCount() > 0
+        m.menuBar.expanded = false
+        m.contentGrid.setFocus(true)
+        m.menuBar.callFunc("refreshFocusState")
+        if m.contentGrid.isInFocusChain() then return true
+    end if
+    return m.menuBar.callFunc("focusMenu")
+end function
+
+sub onFallbackVisibilityChanged(event as object)
+    if event.getData()
+        m.top.isReady = true
+        m.requestController.callFunc("focusInitialAction")
+    end if
+end sub
+
+sub onRetryRequested(event as object)
+    if m.playlistUrl <> invalid and m.playlistUrl <> "" then startPlaylistRequest(m.playlistUrl)
+end sub
+
+sub onSecondaryRequested(event as object)
+    scene = m.top.getScene()
+    if scene = invalid or not scene.hasField("navigationEvent") then return
+    events = new NavigationEvents()
+    scene.navigationEvent = events.back()
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "right" and m.menuBar <> invalid and isDestinationMenuFocused()
+        if m.contentGrid = invalid or not m.contentGrid.visible or m.contentGrid.content = invalid or m.contentGrid.content.getChildCount() = 0
+            return false
+        end if
+        m.menuBar.expanded = false
+        m.menuBar.setFocus(false)
+        m.contentGrid.setFocus(true)
+        m.menuBar.callFunc("refreshFocusState")
+        return m.contentGrid.hasFocus()
+    end if
+    if key = "left" and isDestinationContentFocused()
+        return m.menuBar.callFunc("focusMenu")
+    end if
+    return false
+end function
+
+function isDestinationMenuFocused() as boolean
+    if m.top.focusedChild = invalid or m.menuBar = invalid then return false
+    return m.top.focusedChild.isSameNode(m.menuBar)
+end function
+
+function isDestinationContentFocused() as boolean
+    if m.top.focusedChild = invalid or m.contentGrid = invalid then return false
+    return m.top.focusedChild.isSameNode(m.contentGrid)
+end function
+
+sub onFocusedChildChanged(event as object)
+    if m.menuBar = invalid then return
+    focusedNode = event.getData()
+    if focusedNode <> invalid and focusedNode.isSameNode(m.menuBar)
+        m.menuBar.expanded = true
+    end if
+    m.menuBar.callFunc("refreshFocusState")
+end sub
+
+sub onFrameworkCleanupRequested(event as object)
+    if not event.getData() or m.cleanedUp then return
+    m.cleanedUp = true
+    m.pendingPlaylistRun = false
+    if m.menuBar <> invalid then m.menuBar.callFunc("cleanup")
+    if m.top <> invalid then m.top.unobserveField("focusedChild")
+    if m.playlistTask <> invalid
+        m.playlistTask.control = "STOP"
+        m.playlistTask.unobserveField("content")
+        m.playlistTask.unobserveField("requestState")
+        m.playlistTask.unobserveField("errorMessage")
+        m.playlistTask.unobserveField("state")
+    end if
+    if m.requestController <> invalid
+        m.requestController.unobserveField("fallbackVisible")
+        m.requestController.unobserveField("retryRequested")
+        m.requestController.unobserveField("secondaryRequested")
+        m.requestController.unobserveField("requestState")
+        m.requestController.requestTask = invalid
+    end if
+end sub

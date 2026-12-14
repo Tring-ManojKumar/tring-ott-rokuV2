@@ -11,9 +11,19 @@ sub init()
     m.languages = []
     m.selectedLanguageCode = ""
     m.isChoosingLanguage = false
+    m.isChoosingDialogPreview = false
     m.isInitialized = false
     m.cleanedUp = false
+    m.dialogPreviewIndex = -1
+    m.logoutIndex = -1
     m.logoutTask = m.top.findNode("logoutTask")
+    m.dialog = CreateObject("roSGNode", "AccountDialog")
+    m.baseAlert = CreateObject("roSGNode", "BaseAlert")
+    m.basePopUp = CreateObject("roSGNode", "BasePopUp")
+    m.subscriptionDialog = CreateObject("roSGNode", "SubscriptionDialog")
+    m.activeOverlay = invalid
+    m.overlayScene = invalid
+    m.logoutInProgress = false
     m.logoutTask.observeField("requestState", "onLogoutStateChanged")
     m.viewModel.observeField("selectedLanguageCode", "onSelectedLanguageChanged")
     m.list.observeField("itemSelected", "onItemSelected")
@@ -23,14 +33,41 @@ end sub
 sub onLogoutStateChanged(event as object)
     state = event.getData()
     if state = "SUCCESS"
-        m.details.text = "Signed out."
+        m.logoutInProgress = false
+        m.dialog.kind = "signOutSuccess"
+        m.dialog.previewMode = false
+        showManagedOverlay(m.dialog)
+    else if state = "ERROR"
+        m.logoutInProgress = false
+        m.details.text = m.logoutTask.errorMessage
+        scene = m.top.getScene()
+        if scene <> invalid and scene.hasField("setToastData") and m.logoutTask.errorMessage <> ""
+            scene.setToastData = { message: m.logoutTask.errorMessage }
+        end if
+    end if
+end sub
+
+sub onOverlayResult(event as object)
+    result = event.getData()
+    if result = invalid or result.overlay = invalid or m.activeOverlay = invalid then return
+    if not result.overlay.isSameNode(m.activeOverlay) then return
+    m.activeOverlay = invalid
+    if not result.overlay.isSameNode(m.dialog) then return
+    action = result.action
+    if action = "cancel"
+        return
+    else if action = "previewClosed"
+        return
+    else if action = "confirm" and m.dialog.kind = "signOutConfirmation"
+        m.details.text = RokuCore.GetLocalizedString(GetGlobalAA(), ["ACCOUNT_DIALOGS", "SIGNING_OUT", "STATUS"], "Signing out...")
+        m.logoutInProgress = true
+        m.logoutTask.control = "RUN"
+    else if action = "goToSignIn"
         scene = m.top.getScene()
         if scene <> invalid and scene.hasField("navigationEvent")
             events = new NavigationEvents()
             scene.navigationEvent = events.reset(AppRoutes.AUTH_CHECK)
         end if
-    else if state = "ERROR"
-        m.details.text = m.logoutTask.errorMessage
     end if
 end sub
 
@@ -41,6 +78,10 @@ sub onFrameworkCleanupRequested(event as object)
     if m.viewModel <> invalid then m.viewModel.unobserveField("selectedLanguageCode")
     if m.list <> invalid then m.list.unobserveField("itemSelected")
     if m.logoutTask <> invalid then m.logoutTask.unobserveField("requestState")
+    if m.overlayScene <> invalid
+        if m.activeOverlay <> invalid and m.activeOverlay.getParent() <> invalid then m.overlayScene.callFunc("dismissOverlay", false)
+        m.overlayScene.unobserveField("overlayResult")
+    end if
     if m.top <> invalid then m.top.unobserveField("navigationParams")
 end sub
 
@@ -79,6 +120,9 @@ end sub
 
 sub showMainSettings()
     m.isChoosingLanguage = false
+    m.isChoosingDialogPreview = false
+    m.dialogPreviewIndex = -1
+    m.logoutIndex = -1
     items = CreateObject("roSGNode", "ContentNode")
     addSettingItem(items, "Terms of Use")
     addSettingItem(items, "Privacy Policy")
@@ -87,15 +131,36 @@ sub showMainSettings()
     if selectedName <> "" then languageLabel = languageLabel + " - " + selectedName
     addSettingItem(items, languageLabel)
     addSettingItem(items, "Display")
+' #if isDebugBuild
+    m.dialogPreviewIndex = items.getChildCount()
+    previewLabel = RokuCore.GetLocalizedString(GetGlobalAA(), ["ACCOUNT_DIALOGS", "PREVIEW", "MENU_ITEM"], "Dialog previews")
+    addSettingItem(items, previewLabel)
+' #end if
     if RokuCore.GetRuntimeAccessToken(GetGlobalAA()) <> ""
+        m.logoutIndex = items.getChildCount()
         addSettingItem(items, "Log Out")
     end if
     m.list.content = items
     m.list.jumpToItem = 0
 end sub
 
+sub showDialogPreviews()
+    m.isChoosingDialogPreview = true
+    items = CreateObject("roSGNode", "ContentNode")
+    for each mode in getDialogPreviewModes()
+        label = RokuCore.GetLocalizedString(GetGlobalAA(), ["ACCOUNT_DIALOGS", "PREVIEW", mode.labelKey], mode.fallbackLabel)
+        addSettingItem(items, label)
+    end for
+    backLabel = RokuCore.GetLocalizedString(GetGlobalAA(), ["ACCOUNT_DIALOGS", "PREVIEW", "BACK_TO_SETTINGS"], "Back to Settings")
+    addSettingItem(items, backLabel)
+    m.list.content = items
+    m.list.jumpToItem = 0
+    m.details.text = RokuCore.GetLocalizedString(GetGlobalAA(), ["ACCOUNT_DIALOGS", "PREVIEW", "DESCRIPTION"], "Choose a dialog to preview.")
+end sub
+
 sub showLanguageChoices()
     m.isChoosingLanguage = true
+    m.isChoosingDialogPreview = false
     items = CreateObject("roSGNode", "ContentNode")
     for each language in m.languages
         if language <> invalid and language.code <> invalid and language.name <> invalid
@@ -120,6 +185,31 @@ end sub
 sub onItemSelected(event as object)
     index = event.getData()
     if index = invalid or index < 0 then return
+    if m.logoutInProgress then return
+
+    if m.isChoosingDialogPreview
+        modes = getDialogPreviewModes()
+        if index >= modes.Count()
+            showMainSettings()
+            return
+        end if
+        mode = modes[index]
+        if mode.kind = "subscriptionRequired" or mode.kind = "subscriptionCancel"
+            m.subscriptionDialog.kind = "required"
+            if mode.kind = "subscriptionCancel" then m.subscriptionDialog.kind = "cancel"
+            showManagedOverlay(m.subscriptionDialog)
+            return
+        end if
+        if mode.kind = "baseAlert" or mode.kind = "basePopUp"
+            showBasePreview(mode.kind)
+            return
+        end if
+        m.dialog.kind = mode.kind
+        m.dialog.entityName = mode.entityName
+        m.dialog.previewMode = true
+        showManagedOverlay(m.dialog)
+        return
+    end if
 
     if m.isChoosingLanguage
         if index >= m.languages.count()
@@ -151,11 +241,112 @@ sub onItemSelected(event as object)
         showLanguageChoices()
     else if index = 3
         m.details.text = "No user-selectable display preferences are mapped in the available Registry plan. The app currently uses its packaged theme."
-    else if index = 4 and RokuCore.GetRuntimeAccessToken(GetGlobalAA()) <> ""
-        m.details.text = "Signing out..."
-        m.logoutTask.control = "RUN"
+    else if m.dialogPreviewIndex >= 0 and index = m.dialogPreviewIndex
+        showDialogPreviews()
+    else if m.logoutIndex >= 0 and index = m.logoutIndex
+        m.dialog.kind = "signOutConfirmation"
+        m.dialog.previewMode = false
+        showManagedOverlay(m.dialog)
     end if
 end sub
+
+sub showBasePreview(kind as string)
+    preview = m.basePopUp
+    if kind = "baseAlert" then preview = m.baseAlert
+    globalNode = GetGlobalAA()
+    preview.title = RokuCore.GetLocalizedString(globalNode, ["ACCOUNT_DIALOGS", "PREVIEW", "BASE_TITLE"], "Example message")
+    preview.message = RokuCore.GetLocalizedString(globalNode, ["ACCOUNT_DIALOGS", "PREVIEW", "BASE_MESSAGE"], "This is a preview of the shared overlay.")
+    preview.primaryText = RokuCore.GetLocalizedString(globalNode, ["ACCOUNT_DIALOGS", "PREVIEW", "BASE_PRIMARY"], "OK")
+    preview.secondaryText = ""
+    if kind = "basePopUp"
+        preview.secondaryText = RokuCore.GetLocalizedString(globalNode, ["ACCOUNT_DIALOGS", "PREVIEW", "BASE_SECONDARY"], "Cancel")
+    end if
+    showManagedOverlay(preview)
+end sub
+
+sub showManagedOverlay(overlay as object)
+    scene = m.top.getScene()
+    if scene = invalid or not scene.hasField("overlayResult")
+        m.details.text = "The dialog could not be displayed."
+        return
+    end if
+    if m.overlayScene = invalid
+        m.overlayScene = scene
+        scene.observeField("overlayResult", "onOverlayResult")
+    end if
+    if scene.callFunc("showOverlay", overlay, m.top)
+        m.activeOverlay = overlay
+    else
+        m.details.text = "The dialog could not be displayed."
+    end if
+end sub
+
+function getDialogPreviewModes() as object
+    return [
+        {
+            kind: "baseAlert"
+            labelKey: "BASE_ALERT"
+            fallbackLabel: "Base alert"
+        }
+        {
+            kind: "basePopUp"
+            labelKey: "BASE_POPUP"
+            fallbackLabel: "Base popup"
+        }
+        {
+            kind: "subscriptionRequired"
+            labelKey: "SUBSCRIPTION_REQUIRED"
+            fallbackLabel: "Subscription required"
+        }
+        {
+            kind: "subscriptionCancel"
+            labelKey: "SUBSCRIPTION_CANCEL"
+            fallbackLabel: "Cancel subscription"
+        }
+        {
+            kind: "signOutConfirmation"
+            labelKey: "SIGN_OUT_CONFIRMATION"
+            fallbackLabel: "Sign-out confirmation"
+            entityName: ""
+        }
+        {
+            kind: "deleteAccountConfirmation"
+            labelKey: "DELETE_ACCOUNT_CONFIRMATION"
+            fallbackLabel: "Account deletion confirmation"
+            entityName: ""
+        }
+        {
+            kind: "deviceSignOutConfirmation"
+            labelKey: "DEVICE_SIGN_OUT_CONFIRMATION"
+            fallbackLabel: "Device sign-out confirmation"
+            entityName: "Living Room TV"
+        }
+        {
+            kind: "deleteProfileConfirmation"
+            labelKey: "DELETE_PROFILE_CONFIRMATION"
+            fallbackLabel: "Profile deletion confirmation"
+            entityName: "Kids"
+        }
+        {
+            kind: "profileCreated"
+            labelKey: "PROFILE_CREATED"
+            fallbackLabel: "Profile created"
+            entityName: ""
+        }
+        {
+            kind: "signOutSuccess"
+            labelKey: "SIGN_OUT_SUCCESS"
+            fallbackLabel: "Sign-out success"
+            entityName: ""
+        }
+        {
+            kind: "deleteAccountSuccess"
+            labelKey: "DELETE_ACCOUNT_SUCCESS"
+            fallbackLabel: "Account deletion success"
+            entityName: ""
+        }
+    ]
+end function
 
 function getLanguageName(code as string) as string
     if code = "" then return ""

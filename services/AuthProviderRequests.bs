@@ -1,0 +1,100 @@
+namespace DataLayer
+    class AuthProviderRequests
+        function signIn(provider as string, email as string, password as string, clientId as string, publisherId as string) as object
+            if provider = "cleeng"
+                return {
+                    method: "POST"
+                    body: { email: email, password: password, publisherId: publisherId }
+                    headers: { "Content-Type": "application/json" }
+                }
+            end if
+            return {
+                method: "POST"
+                body: m.formEncode({ username: email, password: password, client_id: clientId, grant_type: "password" })
+                headers: { "Content-Type": "application/x-www-form-urlencoded" }
+            }
+        end function
+
+        function signUp(provider as string, firstName as string, lastName as string, email as string, password as string, passwordConfirmation as string, clientId as string, publisherId as string) as object
+            if provider = "cleeng"
+                return {
+                    method: "POST"
+                    body: {
+                        email: email
+                        password: password
+                        publisherId: publisherId
+                        currency: "USD"
+                        locale: "en_US"
+                        country: "US"
+                        firstName: firstName
+                        lastName: lastName
+                    }
+                    headers: { "Content-Type": "application/json" }
+                }
+            end if
+            return {
+                method: "POST"
+                body: m.formEncode({
+                    full_name: firstName.Trim() + " " + lastName.Trim()
+                    username: email
+                    password: password
+                    password_confirmation: passwordConfirmation
+                    client_id: clientId
+                    grant_type: "password"
+                    type: "consumer"
+                })
+                headers: { "Content-Type": "application/x-www-form-urlencoded" }
+            }
+        end function
+
+        function generateQrCode(provider as string, visitorId as string, broadcasterId as string) as object
+            if provider = "cleeng"
+                return {
+                    method: "POST"
+                    body: { deviceId: visitorId, deviceName: "roku", broadcasterId: broadcasterId }
+                    headers: { "Content-Type": "application/json" }
+                }
+            else if provider = "inplayer"
+                return {
+                    method: "POST"
+                    body: { deviceType: "roku", deviceId: visitorId }
+                    headers: { "Content-Type": "application/json" }
+                }
+            end if
+            return { method: "GET" }
+        end function
+
+        function checkQrCode(provider as string, endpoint as string, code as string, visitorId as string, broadcasterId as string) as object
+            if provider = "cleeng"
+                return {
+                    method: "GET"
+                    query: { deviceId: visitorId, code: code, broadcasterId: broadcasterId }
+                }
+            else if provider = "inplayer"
+                return {
+                    method: "POST"
+                    body: { QrCode: code }
+                    headers: { "Content-Type": "application/json" }
+                }
+            end if
+            return { method: "GET", url: endpoint.Replace("{{code}}", code) }
+        end function
+
+        function customQrLogin(username as string, answer as string) as object
+            return {
+                method: "PUT"
+                body: m.formEncode({ username: username, answer: answer })
+                headers: { "Content-Type": "application/x-www-form-urlencoded" }
+            }
+        end function
+
+        private function formEncode(values as object) as string
+            encoder = CreateObject("roUrlTransfer")
+            parts = []
+            for each key in values
+                parts.Push(encoder.Escape(key) + "=" + encoder.Escape(values[key].ToStr()))
+            end for
+            return parts.Join("&")
+        end function
+    end class
+end namespace

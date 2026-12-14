@@ -74,8 +74,42 @@
             "enableDebugProtocol": true,
             "preLaunchTask": "build:tringplay:stage",
             "envFile": "${workspaceFolder}/.env.stage",
-            "host": "10.1.0.191",
+            // "host": "10.1.0.103",
+            "host": "10.138.30.126",
+            // "host": "10.2.0.177",
             "password": "abcd"
+        },
+        {
+            "type": "brightscript",
+            "request": "launch",
+            "name": "TringPlay Stage (Debug)",
+            "rootDir": "${workspaceFolder}/.build",
+            "files": [
+                "source/**/*.*",
+                "componentLibraries/**/*.*",
+                "components/**/*.*",
+                "adapters/**/*.*",
+                "config/**/*.*",
+                "data/**/*.*",
+                "domain/**/*.*",
+                "enums/**/*.*",
+                "images/**/*.*",
+                "locale/**/*",
+                "fonts/**/*",
+                "managers/**/*.*",
+                "services/**/*.*",
+                "tasks/**/*.*",
+                "utils/**/*.*",
+                "assets/**/*",
+                "manifest"
+            ],
+            "injectRdbOnDeviceComponent": true,
+            "enableDebugProtocol": true,
+            "preLaunchTask": "build:tringplay:stage:debug",
+            "envFile": "${workspaceFolder}/.env.stage",
+            "host": "10.1.0.191",
+            "password": "abcd",
+            "stopOnEntry": false
         },
         {
             "type": "brightscript",
@@ -105,8 +139,9 @@
             "enableDebugProtocol": true,
             "preLaunchTask": "build:ksl:stage",
             "envFile": "${workspaceFolder}/.env.stage",
-            "host": "${env:ROKU_HOST}",
-            "password": "${env:ROKU_PASS}"
+            // "host": "10.1.0.103",
+             "host": "10.2.0.177",
+            "password": "abcd"
         },
         {
             "type": "brightscript",
@@ -200,6 +235,19 @@
             "envFile": "${workspaceFolder}/.env.prod",
             "host": "${env:ROKU_HOST}",
             "password": "${env:ROKU_PASS}"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "rokuHost",
+            "type": "promptString",
+            "description": "Roku IP address"
+        },
+        {
+            "id": "rokuPassword",
+            "type": "promptString",
+            "description": "Roku developer mode password",
+            "password": true
         }
     ]
 }

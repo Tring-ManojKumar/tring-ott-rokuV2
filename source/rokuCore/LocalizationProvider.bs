@@ -3,9 +3,9 @@ import "pkg:/data/repositories/SettingsRepositoryImpl.bs"
 import "pkg:/utils/logging/Logger.bs"
 
 namespace RokuCore
-    sub InitializeLocalization(globalNode as dynamic)
+    sub initializeLocalization(globalNode as dynamic)
         if globalNode = invalid then return
-        configuration = GetRuntimeConfiguration()
+        configuration = getRuntimeConfiguration()
         languages = configuration.languages
         if languages = invalid or languages.Count() = 0
             AppLogWarn("LocalizationProvider", "No packaged languages are configured")
@@ -18,14 +18,14 @@ namespace RokuCore
         if isConfiguredLanguage(languages, savedLanguage)
             languageCode = savedLanguage
         end if
-        if not ApplyLocalization(globalNode, languageCode)
+        if not applyLocalization(globalNode, languageCode)
             AppLogError("LocalizationProvider", "Could not load the default packaged translation")
         end if
     end sub
 
-    function ApplyLocalization(globalNode as dynamic, languageCode as string) as boolean
+    function applyLocalization(globalNode as dynamic, languageCode as string) as boolean
         if globalNode = invalid then return false
-        configuration = GetRuntimeConfiguration()
+        configuration = getRuntimeConfiguration()
         languages = configuration.languages
         if languages = invalid then return false
 
@@ -56,7 +56,7 @@ namespace RokuCore
         return true
     end function
 
-    function GetLocalizedString(globalNode as dynamic, path as object, fallback as string) as string
+    function getLocalizedString(globalNode as dynamic, path as object, fallback as string) as string
         if globalNode = invalid or globalNode.strings = invalid then return fallback
         value = globalNode.strings
         for each key in path

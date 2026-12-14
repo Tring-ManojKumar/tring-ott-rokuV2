@@ -1,0 +1,15 @@
+namespace tests.components
+    @SGNode("OverlayHost")
+    @suite("Overlay host")
+    class OverlayHostTests extends rooibos.BaseTestSuite
+        @describe("overlay ownership")
+        @it("detaches a stale parent before showing")
+        function detachesStaleParent()
+            parent = CreateObject("roSGNode", "Group")
+            overlay = CreateObject("roSGNode", "BasePopUp")
+            parent.appendChild(overlay)
+            m.top.callFunc("showOverlay", overlay, parent)
+            m.assertEqual(parent.getChildCount(), 0)
+        end function
+    end class
+end namespace

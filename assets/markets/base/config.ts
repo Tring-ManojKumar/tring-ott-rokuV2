@@ -42,6 +42,24 @@ export const baseConfig: Config = {
             primary: { colors: ["#FFFFFF", "#B3B3B3"], style: "linear", angle: 90 }
         },
         components: {
+            overlay: {
+                screenWidth: 1920,
+                screenHeight: 1080,
+                panelWidth: 760,
+                panelRadius: 16,
+                padding: 48,
+                titleHeight: 48,
+                messageHeight: 62,
+                sectionGap: 16,
+                buttonWidth: 220,
+                buttonHeight: 58,
+                buttonGap: 24,
+                backdropOpacity: 0.82,
+                backdropColor: "background",
+                panelColor: "surface",
+                titleColor: "textPrimary",
+                messageColor: "textSecondary"
+            },
             buttons: {
                 primary: { background: "accent", text: "textPrimary", border: "accent" },
                 secondary: { background: "surface", text: "textPrimary", border: "focus" },

@@ -11,7 +11,23 @@ namespace tests.components
             m.top.text = "Featured"
             m.assertEqual(m.top.text, "Featured")
             m.assertEqual(m.top.font.size, 32)
-            m.assertEqual(m.top.font.uri, "pkg:/assets/fonts/Bold.otf")
+            m.assertEqual(m.top.font.uri, "pkg:/assets/fonts/Urbanist-Bold.ttf")
+        end function
+
+        @it("uses centralized onboarding text tokens")
+        function onboardingVariantsUseDesignTokens()
+            m.top.variant = "onboardingTitle"
+            m.assertEqual(m.top.font.size, 56)
+            m.assertEqual(m.top.font.uri, "pkg:/assets/fonts/Urbanist-SemiBold.ttf")
+            m.top.variant = "onboardingSubtitle"
+            m.assertEqual(m.top.font.size, 32)
+            m.assertEqual(m.top.font.uri, "pkg:/assets/fonts/Urbanist-Medium.ttf")
+            m.top.variant = "onboardingFeatureTitle"
+            m.assertEqual(m.top.font.size, 36)
+            m.assertEqual(m.top.font.uri, "pkg:/assets/fonts/Urbanist-Medium.ttf")
+            m.top.variant = "onboardingBody"
+            m.assertEqual(m.top.font.size, 24)
+            m.assertEqual(m.top.font.uri, "pkg:/assets/fonts/Urbanist-Regular.ttf")
         end function
 
     end class

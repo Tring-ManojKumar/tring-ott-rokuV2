@@ -1,0 +1,23 @@
+namespace tests.components
+    @SGNode("ToastPresenter")
+    @suite("Toast presenter")
+    class ToastPresenterTests extends rooibos.BaseTestSuite
+        @describe("message presentation")
+        @it("replaces a visible message")
+        function replacesMessage()
+            m.top.data = { message: "First" }
+            m.assertTrue(m.top.visible)
+            m.assertEqual(m.top.findNode("message").text, "First")
+            m.top.data = { message: "Second" }
+            m.assertEqual(m.top.findNode("message").text, "Second")
+        end function
+
+        @it("does not replace a visible toast with invalid data")
+        function rejectsInvalidMessage()
+            m.top.data = { message: "Visible" }
+            m.top.data = { message: "" }
+            m.assertTrue(m.top.visible)
+            m.assertEqual(m.top.findNode("message").text, "Visible")
+        end function
+    end class
+end namespace

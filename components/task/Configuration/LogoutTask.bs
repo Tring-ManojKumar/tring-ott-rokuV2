@@ -22,7 +22,7 @@ sub execute()
         return
     end if
     repository = new DataLayer.StartupStateRepositoryImpl()
-    if not RokuCore.ClearAuthenticatedState(GetGlobalAA(), repository)
+    if not RokuCore.clearAuthenticatedState(GetGlobalAA(), repository)
         m.top.errorMessage = "The account session could not be removed from device storage."
         m.top.requestState = "ERROR"
         return

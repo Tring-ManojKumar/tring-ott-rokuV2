@@ -1,0 +1,15 @@
+import "pkg:/data/repositories/StartupStateRepositoryImpl.bs"
+import "pkg:/domain/usecases/CompleteOnboardingUseCase.bs"
+
+sub init()
+    m.repository = new DataLayer.StartupStateRepositoryImpl()
+    m.completeUseCase = new Domain.CompleteOnboardingUseCase(m.repository)
+end sub
+
+function complete() as boolean
+    if m.top.completionRequested then return false
+    m.top.completionRequested = true
+    succeeded = m.completeUseCase.execute(m.top.configId)
+    m.top.completionSucceeded = succeeded
+    return succeeded
+end function

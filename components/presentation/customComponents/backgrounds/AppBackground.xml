@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<component name="AppBackground" extends="Group">
+    <interface>
+        <field id="width" type="float" value="1920" onChange="updateBackground" />
+        <field id="height" type="float" value="1080" onChange="updateBackground" />
+        <field id="imageUri" type="string" value="" onChange="updateBackground" />
+        <field id="backgroundColor" type="integer" value="-1" onChange="updateBackground" />
+        <field id="overlayColor" type="integer" value="-1" onChange="updateBackground" />
+        <field id="overlayOpacity" type="float" value="-1" onChange="updateBackground" />
+    </interface>
+    <children>
+        <Rectangle id="colorBackground" width="0" height="0" color="0x000000FF" />
+        <Poster id="backgroundImage" width="0" height="0" loadDisplayMode="scaleToFill" visible="false" />
+        <Rectangle id="overlay" width="0" height="0" color="0x000000FF" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/rokuCore/theme/ThemeProvider.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/GeneratedTheme.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Theme.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Colors.bs" />
+    <script type="text/brightscript" uri="AppBackground.bs" />
+</component>

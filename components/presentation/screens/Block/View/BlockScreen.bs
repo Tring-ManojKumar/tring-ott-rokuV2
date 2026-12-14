@@ -1,0 +1,100 @@
+import "pkg:/source/rokuCore/GlobalConfigurationManager.bs"
+import "pkg:/source/rokuCore/LocalizationProvider.bs"
+
+sub init()
+    m.background = m.top.findNode("background")
+    m.panel = m.top.findNode("panel")
+    m.logo = m.top.findNode("appLogo")
+    m.title = m.top.findNode("pageTitle")
+    m.description = m.top.findNode("pageDescription")
+    m.retryButton = m.top.findNode("retryButton")
+    m.exitButton = m.top.findNode("exitButton")
+    m.retrySpinner = m.top.findNode("retrySpinner")
+    m.top.focusable = true
+    m.top.observeField("visible", "onVisibilityChanged")
+    m.retryButton.observeField("activated", "onRetryActivated")
+    m.exitButton.observeField("activated", "onExitActivated")
+    m.top.observeField("blockReason", "onBlockReasonChanged")
+    applyTheme()
+    applyBlockReason()
+end sub
+
+sub applyTheme()
+    theme = GetTheme()
+    if theme = invalid then return
+    if theme.colors <> invalid
+        if m.background <> invalid then m.background.color = ThemeColor(theme.colors.background)
+        if m.panel <> invalid then m.panel.color = ThemeColor(theme.colors.surface)
+        if m.title <> invalid then m.title.color = ThemeColor(theme.colors.textPrimary)
+        if m.description <> invalid then m.description.color = ThemeColor(theme.colors.textSecondary)
+    end if
+    if theme.typography <> invalid and theme.typography.fonts <> invalid and theme.typography.sizes <> invalid
+        if m.title <> invalid then m.title.font = CreateThemeFont(theme.typography.fonts.bold, theme.typography.sizes.heading)
+        if m.description <> invalid then m.description.font = CreateThemeFont(theme.typography.fonts.regular, theme.typography.sizes.body)
+    end if
+    if m.logo <> invalid
+        logoUri = RokuCore.GetAssetPath("images", "logo")
+        if logoUri <> invalid and logoUri.ToStr() <> "" then m.logo.uri = logoUri.ToStr()
+    end if
+end sub
+
+sub onBlockReasonChanged(event as object)
+    applyBlockReason()
+end sub
+
+sub applyBlockReason()
+    strings = GetGlobalAA()
+    title = RokuCore.GetLocalizedString(strings, ["BLOCK_SCREEN", "PAGE_TITLE"], "This app is currently unavailable")
+    message = RokuCore.GetLocalizedString(strings, ["BLOCK_SCREEN", "PAGE_DESCRIPTION"], "Please try again later.")
+    if m.top.blockReason = "GEO_RESTRICTED"
+        message = RokuCore.GetLocalizedString(strings, ["GEO_BLOCK_ERROR"], message)
+    end if
+    m.title.text = title
+    m.description.text = message
+    m.retryButton.text = RokuCore.GetLocalizedString(strings, ["BLOCK_SCREEN", "RETRY_BUTTON"], "Retry")
+    m.exitButton.text = RokuCore.GetLocalizedString(strings, ["BLOCK_SCREEN", "EXIT_BUTTON"], "Exit App")
+end sub
+
+sub updateRetryState(event as object)
+    if m.retrySpinner = invalid then return
+    m.retrySpinner.visible = m.top.retrying
+    m.retrySpinner.isSpinning = m.top.retrying
+    m.retryButton.visible = not m.top.retrying
+    m.exitButton.visible = not m.top.retrying
+end sub
+
+sub onVisibilityChanged(event as object)
+    if event.getData() then focusInitialAction()
+end sub
+
+function focusInitialAction() as boolean
+    if m.top.retrying or m.retryButton = invalid then return false
+    m.retryButton.setFocus(true)
+    return m.retryButton.hasFocus()
+end function
+
+sub onRetryActivated(event as object)
+    if m.top.retrying then return
+    m.top.retryRequested = not m.top.retryRequested
+end sub
+
+sub onExitActivated(event as object)
+    if m.top.retrying then return
+    AppLogInfo("BlockScreen", "Exit App button activated")
+    m.top.exitRequested = not m.top.exitRequested
+    scene = m.top.getScene()
+    if scene <> invalid and scene.hasField("appExit") then scene.appExit = true
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return true
+    if m.top.retrying then return true
+    if key = "left"
+        m.retryButton.setFocus(true)
+        return true
+    else if key = "right"
+        m.exitButton.setFocus(true)
+        return true
+    end if
+    return true
+end function

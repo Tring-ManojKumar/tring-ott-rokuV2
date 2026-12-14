@@ -1,0 +1,56 @@
+namespace tests.components
+    @SGNode("OnboardingScreen")
+    @suite("Onboarding screen completion")
+    class OnboardingScreenTests extends rooibos.BaseTestSuite
+        @describe("completion analytics")
+        @it("emits the one-page V1 completion analytics payload")
+        function buildsCompletionAnalyticsEvent()
+            event = m.top.callFunc("buildCompletionAnalyticsEvent")
+            m.assertEqual(event.name, "onboarding_steps")
+            m.assertEqual(event.parameters.step_number, 1)
+            m.assertEqual(event.parameters.step_name, "completed")
+            m.assertEqual(event.parameters.action, "completed")
+            m.assertEqual(event.parameters.total_steps, 1)
+        end function
+
+        @describe("temporary guest landing")
+        @it("resets to Home after onboarding while the temporary bypass is enabled")
+        function completesOnboardingIntoGuestLanding()
+            event = m.top.callFunc("buildCompletionNavigationEvent")
+            m.assertEqual(event.type, "reset")
+            m.assertEqual(event.route, "home")
+        end function
+
+        @describe("market media")
+        @it("assigns the selected market image to the onboarding poster")
+        function rendersMarketImage()
+            imageUrl = "https://example.test/ksl-landing.png"
+            m.top.navigationParams = {
+                slides: []
+                media: { type: "image", uri: imageUrl, fallbackImage: "" }
+                configId: "jbeorebm"
+            }
+
+            m.assertTrue(m.top.isReady)
+            m.assertEqual(m.top.findNode("mediaImage").uri, imageUrl)
+            m.assertTrue(m.top.findNode("mediaImage").visible)
+            m.assertFalse(m.top.findNode("featureVideo").visible)
+        end function
+
+        @it("assigns an HLS video and strips query parameters when determining its format")
+        function rendersMarketVideo()
+            videoUrl = "https://example.test/onboarding.m3u8?market=ksl"
+            m.top.navigationParams = {
+                slides: []
+                media: { type: "video", uri: videoUrl, fallbackImage: "pkg:/fallback.png" }
+                configId: "jbeorebm"
+            }
+
+            video = m.top.findNode("featureVideo")
+            m.assertTrue(m.top.isReady)
+            m.assertEqual(video.content.url, videoUrl)
+            m.assertEqual(video.content.streamFormat, "hls")
+            m.assertFalse(m.top.findNode("mediaImage").visible)
+        end function
+    end class
+end namespace

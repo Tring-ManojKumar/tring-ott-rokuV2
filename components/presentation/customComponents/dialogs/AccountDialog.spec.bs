@@ -1,0 +1,74 @@
+namespace tests.components
+    @SGNode("AccountDialog")
+    @suite("Account dialog")
+    class AccountDialogTests extends rooibos.BaseTestSuite
+        @describe("localized dialog presentation")
+        @it("localizes sign-out confirmation text from the active language")
+        function localizesSignOutConfirmation()
+            m.global.strings = {
+                ACCOUNT_DIALOGS: {
+                    SIGN_OUT_CONFIRMATION: {
+                        TITLE: "Salir?"
+                        MESSAGE: "Cerrar sesión?"
+                        FIRST_BUTTON: "Cancelar"
+                        SECOND_BUTTON: "Sí, salir"
+                    }
+                }
+            }
+            m.top.kind = "signOutConfirmation"
+            m.top.visible = true
+            m.assertEqual(m.top.findNode("title").text, "Salir?")
+            m.assertEqual(m.top.findNode("message").text, "Cerrar sesión?")
+            m.assertEqual(m.top.findNode("firstButton").text, "Cancelar")
+            m.assertEqual(m.top.findNode("secondButton").text, "Sí, salir")
+        end function
+
+        @it("uses the same success layout for sign-out and account deletion")
+        function rendersBothSuccessStates()
+            m.top.kind = "signOutSuccess"
+            m.top.visible = true
+            m.assertFalse(m.top.findNode("panelSurface").visible)
+            m.assertEqual(m.top.findNode("title").text, "You've Been Signed Out")
+            m.assertTrue(m.top.findNode("successBadge").visible)
+
+            m.top.kind = "deleteAccountSuccess"
+            m.assertFalse(m.top.findNode("panelSurface").visible)
+            m.assertEqual(m.top.findNode("title").text, "Your Account Has Been Deleted")
+            m.assertTrue(m.top.findNode("successBadge").visible)
+        end function
+
+        @it("substitutes the device name into a device sign-out alert")
+        function formatsDeviceSignOut()
+            m.top.entityName = "Living Room TV"
+            m.top.kind = "deviceSignOutConfirmation"
+            m.assertEqual(m.top.findNode("title").text, "Log out Living Room TV?")
+            m.assertTrue(Instr(1, m.top.findNode("message").text, "Only Living Room TV will be signed out") > 0)
+        end function
+
+        @it("emits confirm after the user activates the sign-out action")
+        function emitsSignOutConfirmationAction()
+            m.top.kind = "signOutConfirmation"
+            m.top.visible = true
+            m.top.findNode("secondButton").activated = { text: "Yes, Sign Out", variant: "secondary" }
+            m.assertEqual(m.top.action, "confirm")
+            m.assertFalse(m.top.visible)
+        end function
+
+        @it("browses every dialog state without firing preview actions")
+        function cyclesPreviewModesSafely()
+            m.top.previewMode = true
+            m.top.kind = "signOutConfirmation"
+            m.top.visible = true
+            m.top.callFunc("onKeyEvent", "down", true)
+            m.assertEqual(m.top.kind, "deleteAccountConfirmation")
+            m.assertTrue(Instr(1, m.top.findNode("previewHint").text, "2 of 7") > 0)
+
+            m.top.findNode("secondButton").activated = { text: "Yes, Delete", variant: "secondary" }
+            m.assertTrue(m.top.visible)
+            m.top.callFunc("onKeyEvent", "back", true)
+            m.assertFalse(m.top.visible)
+            m.assertFalse(m.top.previewMode)
+            m.assertEqual(m.top.action, "previewClosed")
+        end function
+    end class
+end namespace

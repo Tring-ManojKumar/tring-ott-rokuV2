@@ -40,5 +40,6 @@
     <script type="text/brightscript" uri="pkg:/utils/theme/Typography.bs" />
     <script type="text/brightscript" uri="pkg:/utils/theme/Colors.bs" />
     <script type="text/brightscript" uri="pkg:/utils/theme/Effects.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/components/ButtonTheme.bs" />
     <script type="text/brightscript" uri="HomeActionButton.bs" />
 </component>

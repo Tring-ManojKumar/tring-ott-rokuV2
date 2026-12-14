@@ -1,0 +1,46 @@
+namespace tests.components
+    @SGNode("BasePopUp")
+    @suite("Base popup")
+    class BasePopUpTests extends rooibos.BaseTestSuite
+        @describe("presentation and actions")
+        @it("uses caller theme overrides for the surface and buttons")
+        function appliesThemeOverrides()
+            m.top.primaryText = "OK"
+            m.top.theme = {
+                colors: { surface: "#123456", textPrimary: "#ABCDEF" }
+                components: { overlay: { panelWidth: 800 } }
+            }
+            m.assertEqual(m.top.findNode("panel").width, 800)
+            m.assertEqual(m.top.findNode("panel").color, ThemeColor("#123456"))
+            m.assertEqual(m.top.findNode("primaryButton").findNode("buttonLabel").color, ThemeColor("#ABCDEF"))
+        end function
+
+        @it("emits separate action and back events without dismissing itself")
+        function emitsActions()
+            m.top.primaryText = "OK"
+            m.top.secondaryText = "Cancel"
+            m.top.visible = true
+            m.top.findNode("primaryButton").activated = { text: "OK" }
+            m.assertEqual(m.top.action, "primary")
+            m.top.findNode("secondaryButton").activated = { text: "Cancel" }
+            m.assertEqual(m.top.action, "secondary")
+            m.top.callFunc("onKeyEvent", "back", true)
+            m.assertEqual(m.top.action, "back")
+            m.assertTrue(m.top.visible)
+        end function
+
+        @it("replaces custom popup content when the caller changes it")
+        function replacesContent()
+            first = CreateObject("roSGNode", "Group")
+            second = CreateObject("roSGNode", "Group")
+            m.top.contentHeight = 100
+            m.top.content = first
+            slot = m.top.findNode("contentSlot")
+            m.assertEqual(slot.getChildCount(), 1)
+            m.top.content = second
+            m.assertEqual(slot.getChildCount(), 1)
+            m.assertTrue(slot.getChild(0).isSameNode(second))
+        end function
+    end class
+
+end namespace

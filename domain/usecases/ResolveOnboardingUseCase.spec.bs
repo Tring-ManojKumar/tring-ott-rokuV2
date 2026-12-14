@@ -67,6 +67,19 @@ namespace tests.domain
             m.assertTrue(otherMarket.shouldShow)
         end function
 
+        @it("does not use a shared completion record when config ID is absent")
+        function missingConfigIdCanStillShowOnboarding()
+            useCase = new Domain.ResolveOnboardingUseCase(new FakeStartupStateRepositoryForOnboarding())
+            decision = useCase.execute({
+                featureFlags: { is_onboarding_screen_enabled: true }
+                platforms: {}
+                rokuConfig: { onBoarding: [{ page_title: "Welcome" }] }
+            })
+
+            m.assertEqual(decision.configId, "")
+            m.assertTrue(decision.shouldShow)
+        end function
+
         @describe("V1 Tring Play fallback")
         @it("uses the packaged slides when Firebase does not provide Roku slides")
         function tringPlayFallbackSlides()
@@ -80,7 +93,7 @@ namespace tests.domain
             })
             m.assertTrue(decision.shouldShow)
             m.assertEqual(decision.slides.Count(), 3)
-            m.assertEqual(decision.slides[0].image_uri, "pkg:/assets/images/onboarding-page-1.png")
+            m.assertEqual(decision.slides[0].image_uri, "pkg:/assets/images/onboarding-page-1.webp")
             m.assertEqual(decision.slides[0].page_title, "Instant access without waiting")
             m.assertEqual(decision.slides[1].page_title, "Live TV channel streaming")
             m.assertEqual(decision.slides[2].page_title, "Ultra HD video quality")
@@ -110,6 +123,8 @@ namespace tests.domain
             m.assertEqual(firstLaunch.slides.Count(), 3)
             m.assertEqual(firstLaunch.slides[0].image_uri, flags.images.onBording1)
             m.assertEqual(firstLaunch.slides[2].localizationKey, "PAGE_3")
+            m.assertEqual(firstLaunch.media.type, "image")
+            m.assertEqual(firstLaunch.media.uri, flags.images.onBording1)
 
             repository.completed = true
             subsequentLaunch = useCase.execute(resolved, flags)
@@ -134,11 +149,10 @@ namespace tests.domain
             m.assertTrue(decision.shouldShow)
             m.assertEqual(decision.media.type, "video")
             m.assertEqual(decision.media.uri, "https://cdn.example.test/onboarding.mp4")
-            m.assertEqual(decision.media.fallbackImage, "pkg:/assets/onboarding.png")
         end function
 
-        @it("uses the asset splash video when the API video is empty")
-        function assetVideoFallback()
+        @it("uses the first onboarding image when the API video is empty")
+        function onboardingImageFallback()
             useCase = new Domain.ResolveOnboardingUseCase(new FakeStartupStateRepositoryForOnboarding())
             decision = useCase.execute({
                 configId: "market-config"
@@ -146,25 +160,6 @@ namespace tests.domain
                 platforms: {}
                 rokuConfig: { onboarding_video: " " }
             }, {
-                assets: { splash_video: "pkg:/assets/splash.mp4" }
-                onboardingImage: ["pkg:/assets/onboarding.png"]
-            })
-
-            m.assertEqual(decision.media.type, "video")
-            m.assertEqual(decision.media.uri, "pkg:/assets/splash.mp4")
-            m.assertEqual(decision.media.fallbackImage, "pkg:/assets/onboarding.png")
-        end function
-
-        @it("uses the first onboarding image when both video sources are empty")
-        function onboardingImageFallback()
-            useCase = new Domain.ResolveOnboardingUseCase(new FakeStartupStateRepositoryForOnboarding())
-            decision = useCase.execute({
-                configId: "market-config"
-                featureFlags: { is_onboarding_screen_enabled: true }
-                platforms: {}
-                rokuConfig: { onboarding_video: "" }
-            }, {
-                assets: { splash_video: "" }
                 onboardingImage: ["https://cdn.example.test/onboarding.png", "https://cdn.example.test/other.png"]
             })
 

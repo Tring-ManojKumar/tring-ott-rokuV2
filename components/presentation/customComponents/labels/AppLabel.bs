@@ -9,12 +9,12 @@ end sub
 sub applyTheme(event = invalid as dynamic)
     theme = GetTheme()
     variant = m.top.variant
-    if type(variant) <> "String" or variant = "" then variant = "body"
+    if not isLabelString(variant) or variant = "" then variant = "body"
     style = GetLabelTheme(theme, variant)
 
     fontUri = style.font
     requestedFamily = m.top.fontFamily
-    if type(requestedFamily) = "String" and requestedFamily <> ""
+    if isLabelString(requestedFamily) and requestedFamily <> ""
         if theme.typography.fonts[requestedFamily] <> invalid
             fontUri = theme.typography.fonts[requestedFamily]
         else if left(requestedFamily, 5) = "pkg:/"
@@ -30,3 +30,8 @@ sub applyTheme(event = invalid as dynamic)
     if textColor = invalid or textColor = -1 then textColor = style.color
     m.top.color = textColor
 end sub
+
+function isLabelString(value as dynamic) as boolean
+    valueType = LCase(type(value))
+    return valueType = "string" or valueType = "rostring"
+end function

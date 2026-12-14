@@ -17,7 +17,7 @@
         <function name="setInitialFocus" />
     </interface>
     <children>
-        <Poster uri="pkg:/assets/images/auth-bg.png" width="1920" height="1080" loadWidth="1920" loadHeight="1080" loadDisplayMode="scaleToFill" />
+        <Poster uri="pkg:/assets/images/auth-bg.webp" width="1920" height="1080" loadWidth="1920" loadHeight="1080" loadDisplayMode="scaleToFill" />
         <Rectangle width="1920" height="1080" color="0x00000080" />
         <Label id="pageTitle" translation="[140, 90]" width="1000" height="80" text="Please Sign In" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
         <Poster uri="pkg:/assets/images/app_icon.png" translation="[1500, 70]" width="280" height="90" loadWidth="280" loadHeight="90" loadDisplayMode="scaleToFit" />

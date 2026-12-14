@@ -8,7 +8,7 @@
         <field id="response" type="node" />
         <field id="error" type="string" />
         <field id="errorResult" type="assocarray" />
-        <field id="requestState" type="string" value="IDLE" />
+        <field id="requestState" type="string" value="IDLE" alwaysNotify="true" />
     </interface>
     <script type="text/brightscript" uri="SeasonEpisodesTask.bs" />
 </component>

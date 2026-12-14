@@ -1,0 +1,204 @@
+import "pkg:/data/api/ApiResult.bs"
+import "pkg:/source/rokuCore/GlobalConfigurationManager.bs"
+import "pkg:/source/rokuCore/ConfigurationProvider.bs"
+import "pkg:/data/repositories/StartupStateRepositoryImpl.bs"
+
+namespace DataLayer
+    class AuthSessionManager
+        private api as dynamic
+        private globalNode as dynamic
+        private sessionRepository as dynamic
+
+        function new(api as dynamic, globalNode = invalid as dynamic, sessionRepository = invalid as dynamic)
+            m.api = api
+            m.globalNode = globalNode
+            m.sessionRepository = sessionRepository
+        end function
+
+        function restoreSession() as object
+            globalNode = m.getGlobalNode()
+            repository = m.getSessionRepository()
+            session = repository.readUserSession()
+            if session = invalid then return { status: "NO_SESSION", session: invalid }
+            if m.isExpired(session)
+                session = m.refreshSession(globalNode, repository, session)
+                if session = invalid then return { status: "EXPIRED", session: invalid }
+            else
+                RokuCore.SetAuthenticatedState(globalNode, session)
+            end if
+            return { status: "RESTORED", session: session }
+        end function
+
+        function executeAuthenticated(url as string, method as string, query as dynamic, body as dynamic, headers as dynamic) as object
+            errors = new DataLayer.ApiResult()
+            globalNode = m.getGlobalNode()
+            repository = m.getSessionRepository()
+            if globalNode = invalid then return errors.failure("AUTHENTICATION", "Authenticated request has no runtime application state")
+            if globalNode.isUserAuthenticated <> true or globalNode.authenticationState.isGuest = true
+                return errors.failure("AUTHENTICATION", "This request requires an authenticated user")
+            end if
+
+            session = repository.readUserSession()
+            if session = invalid or RokuCore.GetRuntimeAccessToken(globalNode) = ""
+                return errors.failure("AUTHENTICATION", "No authenticated access token is available")
+            end if
+            if m.isExpired(session)
+                session = m.refreshSession(globalNode, repository, session)
+                if session = invalid then return errors.failure("AUTHENTICATION", "The saved session expired and could not be refreshed")
+            end if
+
+            authorizedHeaders = m.buildAuthorizationHeaders(globalNode, headers)
+            if authorizedHeaders = invalid then return errors.failure("AUTHENTICATION", "This request requires an authenticated user")
+            return m.sendRequest(url, method, query, body, authorizedHeaders)
+        end function
+
+        function buildAuthorizationHeaders(globalNode as dynamic, headers = invalid as dynamic) as dynamic
+            token = RokuCore.GetRuntimeAccessToken(globalNode)
+            if token = "" then return invalid
+            result = {}
+            if headers <> invalid
+                for each key in headers
+                    result[key] = headers[key]
+                end for
+            end if
+            result.Authorization = "Bearer " + token
+            return result
+        end function
+
+        function buildRefreshRequest(provider as string, refreshToken as string, clientId as string) as object
+            if LCase(provider) = "cleeng"
+                return { body: { refreshToken: refreshToken }, headers: { "Content-Type": "application/json" } }
+            end if
+            form = m.formEncode({ refresh_token: refreshToken, client_id: clientId, grant_type: "refresh_token" })
+            return { body: form, headers: { "Content-Type": "application/x-www-form-urlencoded" } }
+        end function
+
+        function buildRefreshUrl(provider as string, globalNode as dynamic) as dynamic
+            apiConfig = RokuCore.GetApiConfiguration()
+            if apiConfig = invalid or apiConfig.authBaseUrls = invalid or apiConfig.personalisation = invalid then return invalid
+            baseSection = apiConfig.authBaseUrls[provider]
+            endpoints = apiConfig.personalisation[provider]
+            if baseSection = invalid or endpoints = invalid or endpoints.refreshToken = invalid then return invalid
+            baseUrl = RokuCore.ResolveEnvironmentBaseUrl(baseSection, m.getEnvironment(globalNode))
+            if baseUrl = invalid then return invalid
+            return baseUrl.ToStr() + endpoints.refreshToken.ToStr()
+        end function
+
+        private function refreshSession(globalNode as dynamic, repository as dynamic, session as dynamic) as dynamic
+            if globalNode.tokenRefreshInProgress = true
+                latest = m.waitForConcurrentRefresh(globalNode, repository, session.access_token)
+                if latest <> invalid then return latest
+                if globalNode.tokenRefreshInProgress = true then return invalid
+            end if
+
+            globalNode.tokenRefreshInProgress = true
+            updated = m.requestSessionRefresh(globalNode, repository, session)
+            globalNode.tokenRefreshInProgress = false
+            return updated
+        end function
+
+        private function waitForConcurrentRefresh(globalNode as dynamic, repository as dynamic, originalToken as dynamic) as dynamic
+            for attempt = 0 to 350
+                Sleep(100)
+                latest = repository.readUserSession()
+                if latest <> invalid and latest.access_token <> originalToken and not m.isExpired(latest)
+                    RokuCore.SetRefreshedSession(globalNode, latest)
+                    return latest
+                end if
+                if globalNode.tokenRefreshInProgress <> true then exit for
+            end for
+            if globalNode.tokenRefreshInProgress = true then return invalid
+
+            latest = repository.readUserSession()
+            if latest = invalid or m.isExpired(latest) then return invalid
+            RokuCore.SetRefreshedSession(globalNode, latest)
+            return latest
+        end function
+
+        private function requestSessionRefresh(globalNode as dynamic, repository as dynamic, session as dynamic) as dynamic
+            provider = m.getProvider(globalNode)
+            url = m.buildRefreshUrl(provider, globalNode)
+            if url = invalid then return invalid
+            refreshToken = session.refresh_token
+            if refreshToken = invalid or refreshToken.ToStr() = "" then return invalid
+
+            constants = globalNode.constants
+            clientId = ""
+            if constants <> invalid and constants.API <> invalid and constants.API.INPLAYER_CLIENT_ID <> invalid
+                clientId = constants.API.INPLAYER_CLIENT_ID.ToStr()
+            end if
+            request = m.buildRefreshRequest(provider, refreshToken.ToStr(), clientId)
+            refreshResult = m.api.post(url, request.body, invalid, request.headers)
+            if refreshResult = invalid or not refreshResult.ok then return invalid
+
+            updated = repository.persistRefreshedUserSession(refreshResult.data)
+            if updated = invalid then return invalid
+            RokuCore.SetRefreshedSession(globalNode, updated)
+            return updated
+        end function
+
+        private function getProvider(globalNode as dynamic) as string
+            resolved = invalid
+            if globalNode <> invalid then resolved = globalNode.resolvedConfig
+            remote = invalid
+            if resolved <> invalid then remote = resolved.remote
+            common = invalid
+            if remote <> invalid then common = remote.common
+
+            authType = "inplayer"
+            if common <> invalid and common.authentication_type <> invalid and common.authentication_type.ToStr() <> ""
+                authType = LCase(common.authentication_type.ToStr())
+            end if
+            if Instr(1, authType, "cleeng") > 0 then return "cleeng"
+            if Instr(1, authType, "inplayer") > 0 then return "inplayer"
+            return "custom"
+        end function
+
+        private function sendRequest(url as string, method as string, query as dynamic, body as dynamic, headers as dynamic) as object
+            if method = "GET" then return m.api.get(url, query, headers)
+            if method = "POST" then return m.api.post(url, body, query, headers)
+            if method = "PUT" then return m.api.put(url, body, query, headers)
+            return m.api.delete(url, query, headers)
+        end function
+
+        private function isExpired(session as dynamic) as boolean
+            if session = invalid or session.expires = invalid then return false
+            return CreateObject("roDateTime").AsSeconds() >= Val(session.expires.ToStr())
+        end function
+
+        private function getGlobalNode() as dynamic
+            if m.globalNode <> invalid then return m.globalNode
+            return GetGlobalAA()
+        end function
+
+        private function getSessionRepository() as dynamic
+            if m.sessionRepository <> invalid then return m.sessionRepository
+            return new DataLayer.StartupStateRepositoryImpl()
+        end function
+
+        private function getEnvironment(globalNode as dynamic) as string
+            if globalNode <> invalid and globalNode.environment <> invalid
+                return globalNode.environment.ToStr()
+            end if
+            if globalNode <> invalid and globalNode.resolvedConfig <> invalid
+                if globalNode.resolvedConfig.environment <> invalid
+                    return globalNode.resolvedConfig.environment.ToStr()
+                end if
+            end if
+            runtime = RokuCore.GetRuntimeConfiguration()
+            if runtime <> invalid and runtime.environment <> invalid
+                return runtime.environment.ToStr()
+            end if
+            return "prod"
+        end function
+
+        private function formEncode(values as object) as string
+            encoder = CreateObject("roUrlTransfer")
+            parts = []
+            for each key in values
+                parts.Push(encoder.Escape(key) + "=" + encoder.Escape(values[key].ToStr()))
+            end for
+            return parts.Join("&")
+        end function
+    end class
+end namespace

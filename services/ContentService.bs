@@ -11,10 +11,10 @@ namespace DataLayer
         function new(api = invalid as dynamic, maxRetries = 1 as integer, timeoutMs = 30000 as integer)
             if api = invalid then api = new DataLayer.BaseApi(maxRetries, invalid, timeoutMs)
             m.api = api
-            apiConfig = RokuCore.GetApiConfiguration()
+            apiConfig = RokuCore.getApiConfiguration()
             m.urls = apiConfig
             if apiConfig.headers <> invalid then m.headers = apiConfig.headers
-            m.baseUrl = RokuCore.GetApiBaseUrl("content")
+            m.baseUrl = RokuCore.getApiBaseUrl("content")
         end function
 
         function getSeasonEpisodes(seriesId as string, seasonNumber as string, pageLimit as integer, pageOffset as integer) as object

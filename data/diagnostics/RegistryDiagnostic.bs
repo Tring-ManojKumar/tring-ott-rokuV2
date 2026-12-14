@@ -3,7 +3,7 @@
 #if isRegistryDiagnosticBuild
 import "pkg:/data/datasources/RegistryDataSource.bs"
 
-function RunRegistryDiagnostic() as string
+function runRegistryDiagnostic() as string
     registryDataSource = new DataLayer.RegistryDataSource()
     marketId = registryDataSource.getActiveMarketId()
     lines = []
@@ -60,7 +60,7 @@ end function
 
 sub addRegistryDiagnosticLine(lines as object, line as string)
     lines.Push(line)
-    AppLogDebug("RegistryDiagnostic", line)
+    appLogDebug("RegistryDiagnostic", line)
 end sub
 
 function isRegistryDiagnosticAuthSection(sectionName as string) as boolean

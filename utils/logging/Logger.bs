@@ -1,6 +1,6 @@
 ' Shared application logger. Debug builds emit all levels; production builds
 ' retain warnings and errors so routine diagnostics do not clutter device logs.
-function AppLog(level as string, tag as string, message as string)
+function appLog(level as string, tag as string, message as string)
     normalizedLevel = LCase(level)
     if normalizedLevel = "api"
         print "[API] " + message
@@ -16,22 +16,22 @@ function AppLog(level as string, tag as string, message as string)
     print "[" + UCase(normalizedLevel) + "][" + tag + "] " + message
 end function
 
-function AppLogDebug(tag as string, message as string)
-    AppLog("debug", tag, message)
+function appLogDebug(tag as string, message as string)
+    appLog("debug", tag, message)
 end function
 
-function AppLogInfo(tag as string, message as string)
-    AppLog("info", tag, message)
+function appLogInfo(tag as string, message as string)
+    appLog("info", tag, message)
 end function
 
-function AppLogWarn(tag as string, message as string)
-    AppLog("warn", tag, message)
+function appLogWarn(tag as string, message as string)
+    appLog("warn", tag, message)
 end function
 
-function AppLogError(tag as string, message as string)
-    AppLog("error", tag, message)
+function appLogError(tag as string, message as string)
+    appLog("error", tag, message)
 end function
 
-function AppLogApi(message as string)
-    AppLog("api", "", message)
+function appLogApi(message as string)
+    appLog("api", "", message)
 end function

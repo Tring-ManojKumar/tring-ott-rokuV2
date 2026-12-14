@@ -1,0 +1,477 @@
+namespace tests.components
+    @SGNode("MenuBar")
+    @suite("Menu bar")
+    class MenuBarTests extends rooibos.BaseTestSuite
+        @describe("expanded state")
+        @it("opens and closes with the right and left keys")
+        function expandsAndCollapses()
+            m.assertTrue(m.top.expanded)
+            m.top.expanded = false
+            m.assertTrue(m.top.callFunc("handleMenuKey", "right", true))
+            m.assertTrue(m.top.expanded)
+            m.assertFalse(m.top.callFunc("handleMenuKey", "right", true))
+            m.assertFalse(m.top.expanded)
+            m.assertTrue(m.top.callFunc("handleMenuKey", "left", true))
+            m.assertFalse(m.top.expanded)
+        end function
+
+        @it("moves selection through multiple menu rows with Up and Down")
+        function movesBetweenMenuRows()
+            appConfig = {
+                content: []
+                menu: [
+                    { label: "Podcast", type: "media", contentId: "podcast-id" }
+                    { label: "Films", type: "media", contentId: "films-id" }
+                ]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            m.assertEqual(m.top.focusedIndex, 0)
+            m.assertEqual(m.rows[0].label.id, "menuLabel0")
+            m.assertEqual(m.rows[1].label.id, "menuLabel1")
+            m.assertTrue(m.top.callFunc("handleMenuKey", "down", true))
+            m.assertEqual(m.top.focusedIndex, 1)
+            m.assertTrue(m.top.callFunc("handleMenuKey", "down", true))
+            m.assertEqual(m.top.focusedIndex, 2)
+            m.assertTrue(m.top.callFunc("handleMenuKey", "up", true))
+            m.assertEqual(m.top.focusedIndex, 1)
+        end function
+
+        @describe("menu selection")
+        @it("moves selection and maps it to a distinct destination route")
+        function selectsMoviesDestination()
+            appConfig = {
+                content: [{ title: "Featured", type: "playlist", contentId: "home-id" }]
+                menu: [{ label: "Films", type: "playlist", pageType: "movie", contentId: "films-id" }]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            m.top.focusedIndex = 0
+            event = m.top.callFunc("buildMenuNavigationEvent", 1)
+            m.assertEqual(event.type, "navigate")
+            m.assertEqual(event.route, "menuDestination")
+            m.assertEqual(event.params.title, "Films")
+        end function
+
+        @it("resets to Home when Home is selected")
+        function selectingHomeResetsHome()
+            appConfig = {
+                content: [{ title: "Featured", type: "playlist", contentId: "home-id" }]
+                menu: [{ label: "Podcast", type: "media", contentId: "podcast-id" }]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            event = m.top.callFunc("buildMenuNavigationEvent", 0)
+            m.assertEqual(event.type, "reset")
+            m.assertEqual(event.route, "home")
+            m.assertTrue(event.params.focusContent)
+        end function
+
+        @it("replaces a destination when switching pages so Back returns to Home")
+        function switchesDestinationWithoutGrowingHistory()
+            appConfig = {
+                content: [{ title: "Featured", type: "playlist", contentId: "home-id" }]
+                menu: [
+                    { label: "Films", type: "playlist", pageType: "movie", contentId: "films-id" }
+                    { label: "Series", type: "playlist", pageType: "series", contentId: "series-id" }
+                ]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            m.top.selectedRoute = "api-menu-1"
+            event = m.top.callFunc("buildMenuNavigationEvent", 2)
+            m.assertEqual(event.type, "replace")
+            m.assertEqual(event.route, "menuDestination")
+            m.assertEqual(event.params.title, "Series")
+        end function
+
+        @describe("initial focus")
+        @it("focuses the menu component")
+        function focusesMenu()
+            focused = m.top.callFunc("focusMenu")
+            m.assertTrue(focused)
+            m.assertTrue(m.top.hasFocus())
+            m.assertTrue(m.top.expanded)
+        end function
+
+        @it("uses API menu labels and routes account/profile pages without duplicates")
+        function buildsApiMenuItems()
+            appConfig = {
+                content: [{ title: "Featured", type: "playlist", contentId: "home-id" }]
+                menu: [
+                    { label: "Start", pageType: "home" }
+                    { label: "Films", pageType: "movie", iconUrl: "pkg:/assets/films.png" }
+                    { label: "Profiles", pageType: "profile" }
+                    { label: "Account", pageType: "account" }
+                ]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            items = m.top.callFunc("buildMenuItems", appConfig)
+            m.assertEqual(items.Count(), 6)
+            m.assertEqual(items[0].label, "Start")
+            m.assertEqual(items[1].label, "Films")
+            m.assertEqual(items[1].menuItem.iconUrl, "pkg:/assets/films.png")
+            m.assertEqual(items[2].route, "myAccount")
+            m.assertEqual(items[3].route, "api-menu-3")
+            m.assertEqual(items[4].label, "Switch accounts")
+            m.assertEqual(items[4].route, "switchProfile")
+            m.assertEqual(items[5].label, "Error")
+        end function
+
+        @describe("menu sizing")
+        @it("adjusts panel height to the number of menu rows")
+        function adjustsPanelHeightForRowCount()
+            appConfig = {
+                content: []
+                menu: [
+                    { label: "One", type: "media", contentId: "one" }
+                    { label: "Two", type: "media", contentId: "two" }
+                    { label: "Three", type: "media", contentId: "three" }
+                ]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            m.assertEqual(m.rows.Count(), 4)
+            m.assertEqual(m.top.height, 304)
+            m.assertEqual(m.surface.height, 304)
+            m.assertEqual(m.panelMask.maskUri, GetTheme().components.menu.expandedMaskUri)
+
+            appConfig.menu = [
+                { label: "One", type: "media", contentId: "one" }
+                { label: "Two", type: "media", contentId: "two" }
+                { label: "Three", type: "media", contentId: "three" }
+                { label: "Four", type: "media", contentId: "four" }
+                { label: "Five", type: "media", contentId: "five" }
+                { label: "Six", type: "media", contentId: "six" }
+                { label: "Seven", type: "media", contentId: "seven" }
+            ]
+            m.top.callFunc("configureMenu", appConfig)
+            m.assertEqual(m.rows.Count(), 8)
+            m.assertEqual(m.top.height, 520)
+            m.assertTrue(m.scrollDown.visible)
+            m.assertFalse(m.scrollUp.visible)
+            m.assertEqual(m.surface.height, 520)
+            m.assertEqual(m.panelMask.maskUri, GetTheme().components.menu.expandedMaskUri)
+        end function
+
+        @it("keeps seven rows at the maximum height without scrolling")
+        function fitsSevenRows()
+            appConfig = {
+                content: []
+                menu: [
+                    { label: "One", type: "media", contentId: "one" }
+                    { label: "Two", type: "media", contentId: "two" }
+                    { label: "Three", type: "media", contentId: "three" }
+                    { label: "Four", type: "media", contentId: "four" }
+                    { label: "Five", type: "media", contentId: "five" }
+                    { label: "Six", type: "media", contentId: "six" }
+                ]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            m.assertEqual(m.rows.Count(), 7)
+            m.assertEqual(m.top.height, 520)
+            m.assertFalse(m.scrollUp.visible)
+            m.assertFalse(m.scrollDown.visible)
+            m.assertTrue(m.rows[6].row.visible)
+            m.assertEqual(m.rows[0].row.translation[1], 28)
+            m.assertEqual(m.rows[6].row.translation[1], 460)
+        end function
+
+        @it("uses the configured mask at both menu sizes")
+        function preservesCollapsedBackground()
+            appConfig = {
+                content: []
+                menu: [{ label: "One", type: "media", contentId: "one" }]
+                features: {}
+            }
+            if not m.global.hasField("nodeEffectsEnabled") then m.global.addField("nodeEffectsEnabled", "boolean", false)
+            animationsEnabled = m.global.nodeEffectsEnabled
+            m.global.nodeEffectsEnabled = false
+            m.top.expanded = false
+            m.top.callFunc("configureMenu", appConfig)
+            m.assertEqual(m.top.width, 80)
+            m.assertEqual(m.surface.width, 80)
+            m.assertEqual(m.surface.height, 160)
+            m.assertEqual(m.panelMask.maskUri, GetTheme().components.menu.collapsedMaskUri)
+            m.assertEqual(m.panelMask.maskSize[0], 80)
+            m.assertEqual(m.panelMask.maskSize[1], 160)
+
+            appConfig.menu = [
+                { label: "One", type: "media", contentId: "one" }
+                { label: "Two", type: "media", contentId: "two" }
+                { label: "Three", type: "media", contentId: "three" }
+                { label: "Four", type: "media", contentId: "four" }
+                { label: "Five", type: "media", contentId: "five" }
+                { label: "Six", type: "media", contentId: "six" }
+            ]
+            m.top.callFunc("configureMenu", appConfig)
+            m.assertEqual(m.top.height, 520)
+            m.assertEqual(m.surface.height, 520)
+            m.assertEqual(m.panelMask.maskUri, GetTheme().components.menu.collapsedMaskUri)
+            m.top.expanded = true
+            m.assertEqual(m.top.width, 260)
+            m.assertEqual(m.surface.width, 260)
+            m.assertEqual(m.panelMask.maskUri, GetTheme().components.menu.expandedMaskUri)
+            m.global.nodeEffectsEnabled = animationsEnabled
+        end function
+
+        @it("scrolls focused rows in both directions without changing position on collapse")
+        function scrollsFocusedRows()
+            appConfig = {
+                content: []
+                menu: [
+                    { label: "One", type: "media", contentId: "one" }
+                    { label: "Two", type: "media", contentId: "two" }
+                    { label: "Three", type: "media", contentId: "three" }
+                    { label: "Four", type: "media", contentId: "four" }
+                    { label: "Five", type: "media", contentId: "five" }
+                    { label: "Six", type: "media", contentId: "six" }
+                    { label: "Seven", type: "media", contentId: "seven" }
+                ]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            m.top.callFunc("focusMenu")
+            for index = 1 to 7
+                m.top.callFunc("handleMenuKey", "down", true)
+                m.assertTrue(m.rows[index].row.visible)
+            end for
+            m.assertEqual(m.firstVisibleIndex, 2)
+            m.assertTrue(m.scrollUp.visible)
+            m.assertFalse(m.scrollDown.visible)
+            m.assertFalse(m.rows[1].row.visible)
+
+            m.top.expanded = false
+            m.assertEqual(m.firstVisibleIndex, 2)
+            m.assertEqual(m.top.focusedIndex, 7)
+            m.assertEqual(m.top.height, 520)
+            m.assertTrue(m.rows[7].row.visible)
+            for index = 6 to 0 step -1
+                m.top.callFunc("handleMenuKey", "up", true)
+                m.assertTrue(m.rows[index].row.visible)
+            end for
+            m.assertEqual(m.firstVisibleIndex, 0)
+            m.assertFalse(m.scrollUp.visible)
+            m.assertTrue(m.scrollDown.visible)
+            m.top.expanded = true
+            m.assertEqual(m.top.focusedIndex, 0)
+            m.assertEqual(m.firstVisibleIndex, 0)
+
+            m.top.focusedIndex = 7
+            appConfig.menu = [{ label: "One", type: "media", contentId: "one" }]
+            m.top.callFunc("configureMenu", appConfig)
+            m.assertEqual(m.top.height, 160)
+            m.assertEqual(m.firstVisibleIndex, 0)
+            m.assertFalse(m.scrollUp.visible)
+            m.assertFalse(m.scrollDown.visible)
+            m.assertTrue(m.rows[0].row.visible)
+        end function
+
+        @it("routes API menu entries through the destination screen")
+        function routesApiMenuItems()
+            appConfig = {
+                content: [{ title: "Featured", type: "playlist", contentId: "home-id" }]
+                menu: [
+                    { label: "Home", pageType: "home" }
+                    { label: "Films", type: "playlist", pageType: "movie", contentId: "films-id" }
+                ]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            items = m.top.callFunc("buildMenuItems", appConfig)
+            event = m.top.callFunc("buildMenuNavigationEvent", 1)
+            m.assertEqual(event.type, "navigate")
+            m.assertEqual(event.route, "menuDestination")
+            m.assertTrue(event.params.focusContent)
+            m.assertEqual(event.params.menuRoute, "api-menu-1")
+            m.assertEqual(event.params.title, "Films")
+            m.assertEqual(event.params.menuItem.contentId, "films-id")
+        end function
+
+        @it("always includes Home, My account, and Switch accounts")
+        function includesOnlyConfiguredMenuAndProfile()
+            appConfig = {
+                content: []
+                menu: [{ label: "Featured", type: "playlist", contentId: "featured-id" }]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            items = m.top.callFunc("buildMenuItems", appConfig)
+            m.assertEqual(items.Count(), 5)
+            m.assertEqual(items[0].route, "home")
+            m.assertEqual(items[1].label, "Featured")
+            m.assertEqual(items[2].route, "myAccount")
+            m.assertEqual(items[3].kind, "switchAccounts")
+            m.assertEqual(m.top.callFunc("getDefaultMenuIcon", items[3].label), "pkg:/assets/images/profile_icon.png")
+            m.assertEqual(items[4].label, "Error")
+        end function
+
+        @it("keeps the three primary menu entries when remote configuration is absent")
+        function includesRequiredEntriesWithoutConfiguration()
+            items = m.top.callFunc("buildMenuItems", invalid)
+            m.assertEqual(items.Count(), 4)
+            m.assertEqual(items[0].route, "home")
+            m.assertEqual(items[1].route, "myAccount")
+            m.assertEqual(items[2].route, "switchProfile")
+        end function
+
+        @it("renders each API media menu entry and maps its label to the matching icon")
+        function buildsApiMediaMenuRows()
+            appConfig = {
+                content: [{ title: "Featured", type: "playlist", contentId: "home-id" }]
+                menu: [
+                    { contentId: "g8x1daAC", label: "Podcast Series Without Season", type: "media" }
+                    { contentId: "eSvWhB0t", label: "Podcast Series With Season", type: "media" }
+                    { contentId: "7AS58XR6", label: "Hub testing", type: "media" }
+                    { contentId: "hkJH3ic1", label: "Test Geo", type: "media" }
+                ]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            items = m.top.callFunc("buildMenuItems", appConfig)
+            m.assertEqual(items.Count(), 8)
+            m.assertEqual(items[1].label, "Podcast Series Without Season")
+            m.assertEqual(items[4].label, "Test Geo")
+            m.assertEqual(m.top.callFunc("getDefaultMenuIcon", " HOME "), "pkg:/assets/images/home_icon.png")
+            m.assertEqual(m.top.callFunc("getDefaultMenuIcon", "Movies Playlist"), "pkg:/assets/images/movie_icon.png")
+            m.assertEqual(m.top.callFunc("getDefaultMenuIcon", items[1].label), "pkg:/assets/images/webSeries_icon.png")
+            m.assertEqual(items[items.Count() - 2].label, "Switch accounts")
+            m.assertEqual(items[items.Count() - 1].label, "Error")
+        end function
+
+        @it("routes Switch accounts to the switch profile destination")
+        function routesSwitchAccounts()
+            appConfig = {
+                content: []
+                menu: [{ label: "Featured", type: "playlist", contentId: "featured-id" }]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            items = m.top.callFunc("buildMenuItems", appConfig)
+            event = m.top.callFunc("buildMenuNavigationEvent", items.Count() - 2)
+            m.assertEqual(event.route, "switchProfile")
+            m.assertEqual(event.params.destinationKind, "switchProfile")
+            m.assertEqual(event.params.title, "Switch accounts")
+        end function
+
+        @it("tints the focus icon with the primary color when focused")
+        function highlightsFocusedIconWithPrimaryColor()
+            appConfig = {
+                content: []
+                menu: [{ label: "Films", type: "media", contentId: "films-id" }]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            m.top.focusedIndex = 0
+            m.top.callFunc("focusMenu")
+            menuTheme = GetTheme().components.menu
+            colors = GetTheme().colors
+            textColor = ThemeColor(colors[menuTheme.selectedText])
+
+            m.assertEqual(m.rows[0].row.getChildCount(), 4)
+            m.assertEqual(m.rows[0].label.color, textColor)
+            m.assertEqual(m.rows[0].icon.uri, "pkg:/assets/images/movie_focus_icon.png")
+            m.assertEqual(m.rows[0].icon.width, 32)
+            m.assertEqual(m.rows[0].icon.height, 32)
+            m.assertEqual(m.rows[0].icon.translation[0], 0)
+            m.assertEqual(m.rows[0].icon.translation[1], 0)
+            m.assertEqual(m.rows[0].icon.blendColor, ThemeColor(colors[menuTheme.selectedText]))
+            m.assertEqual(m.rows[0].icon.opacity, 1)
+            m.assertTrue(m.rows[0].row.getChild(0).isSameNode(m.rows[0].iconBackground))
+            m.assertEqual(m.rows[0].iconBackground.uri, "pkg:/assets/images/background_focus_icon.png")
+            m.assertTrue(m.rows[0].iconBackground.visible)
+            m.assertEqual(m.rows[0].iconBackground.blendColor, textColor)
+            m.assertEqual(m.rows[0].iconBackground.opacity, 1)
+            m.assertEqual(m.rows[0].iconBackground.width, 80)
+            m.assertEqual(m.rows[0].iconBackground.height, 80)
+            m.assertEqual(m.rows[0].iconBackground.translation[0], -24)
+            m.assertEqual(m.rows[0].iconBackground.translation[1], -24)
+        end function
+
+        @it("keeps the selected route untinted while focusing other menu items")
+        function tintsActiveRouteFocusIcon()
+            appConfig = {
+                content: []
+                menu: [
+                    { label: "Films", type: "media", contentId: "films-id" }
+                    { label: "Series", type: "media", contentId: "series-id" }
+                    { label: "Podcast", type: "media", contentId: "podcast-id" }
+                ]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            m.top.setFocus(false)
+            m.top.selectedRoute = "api-menu-0"
+            m.top.focusedIndex = 1
+            menuTheme = GetTheme().components.menu
+            colors = GetTheme().colors
+            normalColor = ThemeColor(colors[menuTheme.text])
+
+            m.assertEqual(m.rows[0].icon.uri, "pkg:/assets/images/movie_focus_icon.png")
+            m.assertEqual(m.rows[0].icon.width, 32)
+            m.assertEqual(m.rows[0].icon.height, 32)
+            m.assertEqual(m.rows[0].icon.translation[1], 0)
+            m.assertEqual(m.rows[0].icon.blendColor, &hFFFFFFFF)
+            m.assertTrue(m.rows[0].iconBackground.visible)
+            m.assertEqual(m.rows[0].iconBackground.blendColor, &hFFFFFFFF)
+            m.assertEqual(m.rows[1].icon.uri, "pkg:/assets/images/webSeries_icon.png")
+            m.assertEqual(m.rows[1].icon.blendColor, normalColor)
+            m.assertFalse(m.rows[1].iconBackground.visible)
+
+            m.top.callFunc("focusMenu")
+            m.assertEqual(m.rows[0].icon.blendColor, &hFFFFFFFF)
+            m.assertEqual(m.rows[1].icon.uri, "pkg:/assets/images/webSeries_focus_icon.png")
+            m.assertEqual(m.rows[1].icon.blendColor, ThemeColor(colors[menuTheme.selectedText]))
+            m.assertTrue(m.rows[1].iconBackground.visible)
+            m.assertEqual(m.rows[1].iconBackground.blendColor, ThemeColor(colors[menuTheme.selectedText]))
+            m.assertEqual(m.rows[2].icon.uri, "pkg:/assets/images/webSeries_icon.png")
+            m.assertEqual(m.rows[2].icon.width, 32)
+            m.assertEqual(m.rows[2].icon.blendColor, normalColor)
+            m.assertFalse(m.rows[2].iconBackground.visible)
+
+            m.top.focusedIndex = 0
+            m.assertEqual(m.rows[0].icon.blendColor, ThemeColor(colors[menuTheme.selectedText]))
+            m.assertEqual(m.rows[0].iconBackground.blendColor, ThemeColor(colors[menuTheme.selectedText]))
+            m.assertFalse(m.rows[1].iconBackground.visible)
+
+            m.top.setFocus(false)
+            m.top.callFunc("refreshFocusState")
+            m.assertEqual(m.rows[0].icon.uri, "pkg:/assets/images/movie_focus_icon.png")
+            m.assertEqual(m.rows[0].icon.blendColor, &hFFFFFFFF)
+            m.assertTrue(m.rows[0].iconBackground.visible)
+            m.assertEqual(m.rows[0].iconBackground.blendColor, &hFFFFFFFF)
+
+            m.top.expanded = false
+            m.assertEqual(m.rows[0].iconBackground.translation[0], m.rows[0].icon.translation[0] - 24)
+            m.assertEqual(m.rows[0].iconBackground.translation[1], m.rows[0].icon.translation[1] - 24)
+            m.assertEqual(m.rows[0].row.translation[0], 24)
+        end function
+
+        @it("navigates media menu entries using their content IDs")
+        function routesApiMediaMenuItems()
+            appConfig = {
+                content: []
+                menu: [{ label: "Podcast Series", type: "media", contentId: "g8x1daAC" }]
+                features: {}
+            }
+            m.top.callFunc("configureMenu", appConfig)
+            event = m.top.callFunc("buildMenuNavigationEvent", 0)
+            m.assertEqual(event.type, "navigate")
+            m.assertEqual(event.route, "menuDestination")
+            m.assertEqual(event.params.menuItem.contentId, "g8x1daAC")
+            m.assertEqual(event.params.appConfig.menu[0].contentId, "g8x1daAC")
+            playlistUrl = m.top.callFunc("getPlaylistUrl", "g8x1daAC")
+            m.assertTrue(Instr(1, playlistUrl, "g8x1daAC") > 0)
+        end function
+
+        @describe("transition performance")
+        @it("uses the V1 low-end Roku model cutoff")
+        function identifiesLowEndDevices()
+            m.assertTrue(RokuCore.IsLowEndDeviceModel("4230X"))
+            m.assertTrue(RokuCore.IsLowEndDeviceModel("8000X"))
+            m.assertFalse(RokuCore.IsLowEndDeviceModel("4800X"))
+        end function
+    end class
+end namespace

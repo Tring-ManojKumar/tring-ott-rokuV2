@@ -9,8 +9,8 @@ class NavigationEvents
         }
     end function
 
-    public function back() as object
-        return { type: "back" }
+    public function back(result = invalid as dynamic) as object
+        return { type: "back", result: result }
     end function
 
     public function replace(route as dynamic, params = invalid as dynamic) as object

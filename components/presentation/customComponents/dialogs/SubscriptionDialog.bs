@@ -1,0 +1,23 @@
+sub init()
+    if m.global <> invalid then m.global.observeField("localeCode", "onSubscriptionLocaleChanged")
+    configureSubscriptionDialog()
+end sub
+
+sub onSubscriptionLocaleChanged()
+    configureSubscriptionDialog()
+end sub
+
+sub configureSubscriptionDialog()
+    globalNode = GetGlobalAA()
+    if m.top.kind = "cancel"
+        m.top.title = RokuCore.GetLocalizedString(globalNode, ["SUBSCRIPTION_DIALOGS", "CANCEL", "TITLE"], "Cancel subscription?")
+        m.top.message = RokuCore.GetLocalizedString(globalNode, ["SUBSCRIPTION_DIALOGS", "CANCEL", "MESSAGE"], "Are you sure you want to cancel your subscription?")
+        m.top.primaryText = RokuCore.GetLocalizedString(globalNode, ["SUBSCRIPTION_DIALOGS", "CANCEL", "KEEP"], "Keep subscription")
+        m.top.secondaryText = RokuCore.GetLocalizedString(globalNode, ["SUBSCRIPTION_DIALOGS", "CANCEL", "CONFIRM"], "Cancel subscription")
+    else
+        m.top.title = RokuCore.GetLocalizedString(globalNode, ["SUBSCRIPTION_DIALOGS", "REQUIRED", "TITLE"], "Subscription required")
+        m.top.message = RokuCore.GetLocalizedString(globalNode, ["SUBSCRIPTION_DIALOGS", "REQUIRED", "MESSAGE"], "A subscription is required to watch this content.")
+        m.top.primaryText = RokuCore.GetLocalizedString(globalNode, ["SUBSCRIPTION_DIALOGS", "REQUIRED", "OK"], "OK")
+        m.top.secondaryText = ""
+    end if
+end sub

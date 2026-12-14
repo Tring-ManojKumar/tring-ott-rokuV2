@@ -1,5 +1,5 @@
 import "pkg:/source/rokuCore/ConfigurationProvider.bs"
 
-function GetImagePath(logicalKey as string) as dynamic
-    return RokuCore.GetAssetPath("images", logicalKey)
+function getImagePath(logicalKey as string) as dynamic
+    return RokuCore.getAssetPath("images", logicalKey)
 end function

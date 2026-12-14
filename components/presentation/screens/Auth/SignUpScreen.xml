@@ -17,7 +17,7 @@
         <function name="setInitialFocus" />
     </interface>
     <children>
-        <Poster uri="pkg:/assets/images/auth-bg.png" width="1920" height="1080" loadWidth="1920" loadHeight="1080" loadDisplayMode="scaleToFill" />
+        <Poster uri="pkg:/assets/images/auth-bg.webp" width="1920" height="1080" loadWidth="1920" loadHeight="1080" loadDisplayMode="scaleToFill" />
         <Rectangle width="1920" height="1080" color="0x00000080" />
         <AppLabel id="pageTitle" translation="[140, 55]" width="1400" height="72" variant="heading" />
         <TextEditBox id="firstNameBox" translation="[320, 165]" width="1280" height="64" />

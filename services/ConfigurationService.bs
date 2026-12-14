@@ -32,8 +32,8 @@ namespace DataLayer
         function getAppConfig(configId as string) as object
             errors = new DataLayer.ApiResult()
             if configId = "" then return errors.failure("CONFIGURATION", "App Config ID is required")
-            baseUrl = RokuCore.GetApiBaseUrl("content")
-            endpoint = RokuCore.GetApiEndpoint("config")
+            baseUrl = RokuCore.getApiBaseUrl("content")
+            endpoint = RokuCore.getApiEndpoint("config")
             if baseUrl = invalid or endpoint = invalid
                 return errors.failure("CONFIGURATION", "App Config URL is missing from the selected build configuration")
             end if

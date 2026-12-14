@@ -94,8 +94,8 @@
             "PASSWORD_ERROR": "Password cannot be empty"
         }
     },
-    "QRCode_SCREEN": {
-        "TITLE": "Link Your Device",
+    "QRCODE_SCREEN": {
+        "TITLE": "Sign In Via QR / 6-Digit Code",
         "CODE_TIMER_LABEL": "Below codes expire in",
         "QR_CODE_TITLE": "Scan this QR Code with your phone",
         "OR_DIVIDER_TEXT": "OR",
@@ -103,10 +103,17 @@
         "USE_THIS_CODE_LABEL": "Use this code:",
         "DESCRIPTION": "Prefer to sign in with a remote?",
         "BUTTON": {
-            "SIGN_IN": "Sign In",
+            "SIGN_IN": "Sign in with mob no.",
             "SIGN_UP": "Sign Up",
-            "EXPLORE": "Continue As Guest"
-        }
+            "GUEST": "Continue As Guest"
+        },
+        "SCAN_TITLE": "Scan to Sign In",
+        "SCAN_DESCRIPTION": "For quick sign-in, scan below QR using your mobile device",
+        "ACTIVATE_STEP": "Open the Tringplay app >> Settings >> Activate TV or visit <link>tringplay.com/activate</link> on your browser.",
+        "ENTER_CODE_STEP": "Enter the 6-digit code shown below to activate your TV",
+        "INSTRUCTIONS_TITLE": "Sign In from Mobile App or Browser",
+        "INSTRUCTIONS_DESCRIPTION": "Use your mobile app or browser to quickly sign in to your TV.",
+        "ACTIONS_TITLE": "Not able to sign in?"
     },
     "LOGIN_DECIDER_SCREEN": {
         "TITLE": "Please Sign In",

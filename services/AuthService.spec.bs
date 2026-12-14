@@ -145,5 +145,42 @@ namespace tests.services
             m.assertEqual(request.query.code, "123456")
             m.assertEqual(request.query.broadcasterId, "broadcaster-1")
         end function
+
+        @it("uses the provider QR generation request formats")
+        function buildsProviderQrGenerationRequests()
+            strategy = new DataLayer.AuthProviderRequests()
+            cleeng = strategy.generateQrCode("cleeng", "device-1", "broadcaster-1")
+            inplayer = strategy.generateQrCode("inplayer", "device-1", "")
+
+            m.assertEqual(cleeng.method, "POST")
+            m.assertEqual(cleeng.body.deviceId, "device-1")
+            m.assertEqual(cleeng.body.deviceName, "roku")
+            m.assertEqual(cleeng.body.broadcasterId, "broadcaster-1")
+            m.assertEqual(inplayer.method, "POST")
+            m.assertEqual(inplayer.body.deviceType, "roku")
+            m.assertEqual(inplayer.body.deviceId, "device-1")
+        end function
+
+        @it("uses InPlayer POST polling and custom URL-code polling")
+        function buildsOtherProviderQrCheckRequests()
+            strategy = new DataLayer.AuthProviderRequests()
+            inplayer = strategy.checkQrCode("inplayer", "https://auth.example/check", "123456", "device-1", "")
+            custom = strategy.checkQrCode("custom", "https://auth.example/check/{{code}}", "123456", "device-1", "")
+
+            m.assertEqual(inplayer.method, "POST")
+            m.assertEqual(inplayer.body.QrCode, "123456")
+            m.assertEqual(custom.method, "GET")
+            m.assertEqual(custom.url, "https://auth.example/check/123456")
+        end function
+
+        @it("keeps the custom activation credentials in the refresh request")
+        function buildsCustomQrLoginRequest()
+            strategy = new DataLayer.AuthProviderRequests()
+            request = strategy.customQrLogin("device-user", "device-answer")
+
+            m.assertEqual(request.method, "PUT")
+            m.assertTrue(Instr(1, request.body, "username=device-user") > 0)
+            m.assertTrue(Instr(1, request.body, "answer=device-answer") > 0)
+        end function
     end class
 end namespace

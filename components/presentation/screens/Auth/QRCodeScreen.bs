@@ -1,98 +1,519 @@
 import "pkg:/source/navigation/AppRoutes.bs"
 import "pkg:/source/navigation/NavigationEvents.bs"
 import "pkg:/source/rokuCore/GlobalConfigurationManager.bs"
+import "pkg:/source/rokuCore/LocalizationProvider.bs"
 import "pkg:/data/repositories/StartupStateRepositoryImpl.bs"
 
 sub init()
+    displaySize = CreateObject("roDeviceInfo").GetDisplaySize()
+    if displaySize <> invalid and displaySize.w <= 1280 and displaySize.h <= 720 then m.top.scale = [0.6667, 0.6667]
     m.qrTask = m.top.findNode("qrTask")
     m.qrImage = m.top.findNode("qrImage")
-    m.codeLabel = m.top.findNode("codeLabel")
-    m.status = m.top.findNode("status")
+    m.qrFrame = m.top.findNode("qrFrame")
+    m.qrUnavailable = m.top.findNode("qrUnavailable")
+    m.expiryLabel = m.top.findNode("expiryLabel")
+    m.expiryChip = m.top.findNode("expiryChip")
+    ' m.status = m.top.findNode("status")
+    m.signInButton = m.top.findNode("signInButton")
     m.guestButton = m.top.findNode("guestButton")
+    ' m.retryButton = m.top.findNode("retryButton")
+    m.expiryTimer = m.top.findNode("expiryTimer")
+    m.allowQr = true
+    m.allowGuest = true
+    m.allowBack = false
+    m.qrSettings = {}
+    m.qrTaskPending = false
+    m.qrTaskStarted = false
+    m.paramsApplied = false
+    m.screenSuspended = false
+    m.choiceButtons = []
+
+    m.signInButton.observeField("activated", "onSignIn")
     m.guestButton.observeField("activated", "onGuest")
+    ' m.retryButton.observeField("activated", "onRetry")
+    m.qrTask.observeField("state", "onQrTaskStateChanged")
     m.qrTask.observeField("requestState", "onQrState")
     m.qrTask.observeField("qrCode", "onQrCode")
     m.qrTask.observeField("imageUri", "onQrImage")
-    m.qrTask.observeField("statusText", "onStatus")
+    m.qrTask.observeField("expiresAt", "onExpiryChanged")
+    ' m.qrTask.observeField("statusText", "onStatus")
+    m.qrImage.observeField("loadStatus", "onQrImageLoadStatus")
+    m.expiryTimer.observeField("fire", "onExpiryTimer")
+    m.top.observeField("frameworkSuspended", "onFrameworkSuspended")
+    m.top.observeField("frameworkResumed", "onFrameworkResumed")
+
+    m.codeRow = m.top.findNode("codeRow")
+    applyFonts()
+    applyShapeEffects()
+    renderCopy()
     m.top.isReady = true
+end sub
+
+sub onNavigationParamsChanged(event as object)
+    applyParams(event.getData())
+end sub
+
+sub applyFonts()
+    semi = "pkg:/assets/fonts/Urbanist-SemiBold.ttf"
+    medium = "pkg:/assets/fonts/Urbanist-Medium.ttf"
+    white = "#FFFFFFFF"
+    grey = "#FFFFFF99"
+
+    setFont("heading", semi, 52)
+    setFont("scanTitle", semi, 36)
+    setFont("instructionsTitle", semi, 36)
+    setFont("actionsTitle", semi, 32)
+    setFont("scanDescription", medium, 24)
+    setFont("instructionsDescription", medium, 24)
+    setFont("enterCodeStep", medium, 32)
+    setFont("stepNum1", medium, 24)
+    setFont("stepNum2", medium, 24)
+    setFont("qrUnavailable", medium, 32)
+
+    m.top.findNode("activateStep").drawingStyles = {
+        "default": { "fontUri": medium, "fontSize": 32, "color": grey },
+        "link": { "fontUri": medium, "fontSize": 32, "color": white }
+    }
+    m.expiryLabel.drawingStyles = {
+        "default": { "fontUri": medium, "fontSize": 24, "color": white },
+        "dim": { "fontUri": medium, "fontSize": 24, "color": grey }
+    }
+    m.codeFont = makeFont(semi, 64)
+end sub
+
+function makeFont(uri as string, size as integer) as object
+    f = CreateObject("roSGNode", "Font")
+    f.uri = uri
+    f.size = size
+    return f
+end function
+
+sub setFont(id as string, uri as string, size as integer)
+    node = m.top.findNode(id)
+    if node <> invalid then node.font = makeFont(uri, size)
+end sub
+
+sub setCode(code as dynamic)
+    m.codeRow.removeChildrenIndex(m.codeRow.getChildCount(), 0)
+    if code = invalid or code = "" then return
+    for i = 1 to Len(code)
+        ch = CreateObject("roSGNode", "Label")
+        ch.font = m.codeFont
+        ch.color = "0xFFFFFFFF"
+        ch.text = Mid(code, i, 1)
+        m.codeRow.appendChild(ch)
+    end for
+end sub
+sub applyParams(params as dynamic)
+    m.paramsApplied = true
+    if params <> invalid
+        if params.allowQr <> invalid then m.allowQr = params.allowQr = true
+        if params.allowGuest <> invalid then m.allowGuest = params.allowGuest = true
+        if params.allowBack <> invalid then m.allowBack = params.allowBack = true
+        if params.qrSettings <> invalid then m.qrSettings = params.qrSettings
+    end if
+    m.qrTask.qrSettings = m.qrSettings
+    m.guestButton.visible = m.allowGuest
+    refreshChoiceButtons()
+
+    if not m.allowQr
+        m.qrUnavailable.text = "QR activation is not available for this market. Sign in or continue as a guest."
+        ' m.status.text = ""
+    else if not m.qrTaskStarted and not m.qrTaskPending
+        startQrTask()
+    end if
+end sub
+
+sub renderCopy()
+    globalNode = GetGlobalAA()
+    if globalNode <> invalid
+        languageCode = globalNode.localeCode
+        if languageCode = invalid or languageCode.ToStr().Trim() = ""
+            RokuCore.initializeLocalization(globalNode)
+        else
+            RokuCore.applyLocalization(globalNode, languageCode.ToStr())
+        end if
+    end if
+    strings = GetGlobalAA()
+    section = "QRCODE_SCREEN"
+    m.top.findNode("heading").text = RokuCore.GetLocalizedString(strings, [section, "TITLE"], "Sign In Via QR / 6-Digit Code")
+    m.top.findNode("scanTitle").text = RokuCore.GetLocalizedString(strings, [section, "SCAN_TITLE"], "Scan to Sign In")
+    m.top.findNode("scanDescription").text = RokuCore.GetLocalizedString(strings, [section, "SCAN_DESCRIPTION"], "For quick sign-in, scan below QR using your mobile device")
+    m.top.findNode("activateStep").text = RokuCore.GetLocalizedString(strings, [section, "ACTIVATE_STEP"], "Open the Tringplay app >> Settings >> Activate TV or visit <link>tringplay.com/activate</link> on your browser.")
+    m.top.findNode("enterCodeStep").text = RokuCore.GetLocalizedString(strings, [section, "ENTER_CODE_STEP"], "Enter the 6-digit code shown below to activate your TV")
+    m.top.findNode("instructionsTitle").text = RokuCore.GetLocalizedString(strings, [section, "INSTRUCTIONS_TITLE"], "Sign In from Mobile App or Browser")
+    m.top.findNode("instructionsDescription").text = RokuCore.GetLocalizedString(strings, [section, "INSTRUCTIONS_DESCRIPTION"], "Use your mobile app or browser to quickly sign in to your TV.")
+    m.top.findNode("actionsTitle").text = RokuCore.GetLocalizedString(strings, [section, "ACTIONS_TITLE"], "Not able to sign in?")
+    m.signInButton.text = RokuCore.GetLocalizedString(strings, [section, "BUTTON", "SIGN_IN"], "Sign in with mob no.")
+    m.guestButton.text = RokuCore.GetLocalizedString(strings, [section, "BUTTON", "GUEST"], "Continue as Guest")
+    ' m.retryButton.text = RokuCore.GetLocalizedString(strings, ["QRCODE_SCREEN", "BUTTON", "RETRY"], "Retry")
+end sub
+
+sub startQrTask()
+    if not m.paramsApplied or not m.allowQr or m.qrTaskPending or m.qrTaskStarted or m.screenSuspended then return
+    if m.qrTask.state = "done"
+        m.qrTaskPending = true
+        m.qrTask.control = "STOP"
+        return
+    end if
+    if m.qrTask.state = "stop" or m.qrTask.state = "init"
+        clearQrPresentation()
+        ' m.retryButton.visible = false
+        m.qrUnavailable.text = ""
+        ' m.status.text = "Generating activation code..."
+        m.qrTaskPending = false
+        m.qrTaskStarted = true
+        m.qrTask.control = "RUN"
+    end if
+end sub
+
+sub onQrTaskStateChanged(event as object)
+    state = event.getData()
+    if m.qrTaskPending and not m.screenSuspended and (state = "stop" or state = "init")
+        restartQrTask()
+    else if state = "done"
+        m.qrTaskStarted = false
+    end if
+end sub
+
+sub restartQrTask()
+    clearQrPresentation()
+    ' m.retryButton.visible = false
+    m.qrUnavailable.text = ""
+    ' m.status.text = "Generating activation code..."
+    m.qrTaskPending = false
+    m.qrTaskStarted = true
     m.qrTask.control = "RUN"
+end sub
+
+sub requestQrTaskRefresh()
+    if not m.allowQr or m.screenSuspended or m.qrTaskPending then return
+    m.qrTaskStarted = false
+    if m.qrTask.state = "run" or m.qrTask.state = "done"
+        m.qrTaskPending = true
+        m.qrTask.control = "STOP"
+    else if m.qrTask.state = "stop" or m.qrTask.state = "init"
+        restartQrTask()
+    end if
+end sub
+
+sub onFrameworkSuspended(event as object)
+    if not event.getData() then return
+    m.screenSuspended = true
+    m.expiryTimer.control = "STOP"
+    if m.qrTask.state = "run"
+        m.qrTaskPending = true
+        m.qrTask.control = "STOP"
+    end if
+end sub
+
+sub onFrameworkResumed(event as object)
+    if not event.getData() then return
+    m.screenSuspended = false
+    if m.qrTaskPending
+        if m.qrTask.state = "stop" or m.qrTask.state = "init"
+            restartQrTask()
+        end if
+    else if m.allowQr and not m.qrTaskStarted
+        startQrTask()
+    end if
+    if m.qrTask.expiresAt > 0 then m.expiryTimer.control = "START"
 end sub
 
 sub onCleanupRequested(event as object)
     if not event.getData() then return
     if m.qrTask <> invalid
+        m.qrTask.unobserveField("state")
         m.qrTask.unobserveField("requestState")
         m.qrTask.unobserveField("qrCode")
         m.qrTask.unobserveField("imageUri")
+        m.qrTask.unobserveField("expiresAt")
         m.qrTask.unobserveField("statusText")
-        m.qrTask.control = "STOP"
+        if m.qrTask.state = "run" then m.qrTask.control = "STOP"
     end if
+    if m.qrImage <> invalid then m.qrImage.unobserveField("loadStatus")
+    if m.expiryTimer <> invalid
+        m.expiryTimer.unobserveField("fire")
+        m.expiryTimer.control = "STOP"
+    end if
+    if m.top <> invalid
+        m.top.unobserveField("frameworkSuspended")
+        m.top.unobserveField("frameworkResumed")
+    end if
+    if m.signInButton <> invalid then m.signInButton.unobserveField("activated")
     if m.guestButton <> invalid then m.guestButton.unobserveField("activated")
+    if m.retryButton <> invalid then m.retryButton.unobserveField("activated")
+end sub
+
+sub clearQrPresentation()
+    m.qrImage.uri = ""
+    m.qrImage.visible = false
+    m.qrFrame.visible = false
+    m.qrUnavailable.text = ""
+    setCode("")
+    m.expiryLabel.text = ""
+    m.expiryChip.visible = false
+    m.expiryTimer.control = "STOP"
 end sub
 
 sub onQrCode(event as object)
-    code = event.getData()
-    if code <> invalid and code <> "" then m.codeLabel.text = "Activation code: " + code
+    setCode(event.getData())
 end sub
 
 sub onQrImage(event as object)
     uri = event.getData()
-    if uri = invalid or uri = "" then return
-    normalized = uri.ToStr()
-    if Left(LCase(normalized), 7) = "http://" or Left(LCase(normalized), 8) = "https://" or Left(normalized, 6) = "pkg:/"
-        m.qrImage.uri = normalized
-        m.qrImage.visible = true
+    if uri = invalid or uri = ""
+        m.qrImage.visible = false
+        m.qrFrame.visible = false
+        if m.allowQr and isQrImageEnabled()
+            m.qrUnavailable.text = "The activation code is ready, but its QR image was not provided. Enter the code or retry."
+            ' m.retryButton.visible = true
+        else if m.allowQr
+            m.qrUnavailable.text = "QR images are disabled for this market. Enter the activation code to continue."
+        end if
         return
     end if
 
-    base64Image = normalized
-    if Left(LCase(normalized), 5) = "data:"
-        separator = Instr(1, normalized, ",")
-        if separator = 0
-            m.status.text = "The activation QR image was invalid."
+    normalized = uri.ToStr().Trim()
+    if Left(LCase(normalized), 7) = "http://" or Left(LCase(normalized), 8) = "https://" or Left(normalized, 6) = "pkg:/"
+        m.qrImage.uri = normalized
+    else
+        base64Image = normalized
+        if Left(LCase(normalized), 5) = "data:"
+            separator = Instr(1, normalized, ",")
+            if separator = 0
+                showQrImageFailure("The activation QR image data is invalid.")
+                return
+            end if
+            base64Image = Mid(normalized, separator + 1)
+        end if
+        bytes = CreateObject("roByteArray")
+        bytes.FromBase64String(base64Image)
+        if bytes.Count() = 0
+            showQrImageFailure("The activation QR image data is invalid.")
             return
         end if
-        base64Image = Mid(normalized, separator + 1)
+        code = m.qrTask.qrCode
+        safeCode = CreateObject("roRegex", "[^A-Za-z0-9_-]", "g").ReplaceAll(code, "_")
+        if safeCode = "" then safeCode = "activation"
+        path = "tmp:/v2-qr-" + safeCode + ".png"
+        if not bytes.WriteFile(path)
+            showQrImageFailure("The activation QR image could not be saved.")
+            return
+        end if
+        m.qrImage.uri = path
     end if
-    bytes = CreateObject("roByteArray")
-    bytes.FromBase64String(base64Image)
-    path = "tmp:/v2-qr.png"
-    if not bytes.WriteFile(path)
-        m.status.text = "The activation QR image could not be saved."
-        return
-    end if
-    m.qrImage.uri = path
     m.qrImage.visible = true
 end sub
 
+sub onQrImageLoadStatus(event as object)
+    state = LCase(event.getData().ToStr())
+    if state = "ready"
+        m.qrFrame.visible = true
+        m.qrUnavailable.text = ""
+    else if state = "failed"
+        m.qrFrame.visible = false
+        m.qrImage.visible = false
+        showQrImageFailure("The QR image could not be loaded. Enter the code or retry.")
+    end if
+end sub
+
+sub showQrImageFailure(message as string)
+    m.qrImage.visible = false
+    m.qrFrame.visible = false
+    m.qrUnavailable.text = message
+    ' m.status.text = message
+    ' m.retryButton.visible = true
+end sub
+
+sub onExpiryChanged(event as object)
+    expiresAt = event.getData()
+    if expiresAt = invalid or expiresAt <= 0
+        m.expiryTimer.control = "STOP"
+        m.expiryLabel.text = ""
+        m.expiryChip.visible = false
+        return
+    end if
+    m.expiryChip.visible = true
+    m.expiryTimer.control = "START"
+    updateExpiryLabel(expiresAt)
+end sub
+
+sub onExpiryTimer(event as object)
+    expiresAt = m.qrTask.expiresAt
+    updateExpiryLabel(expiresAt)
+    if expiresAt > 0 and expiresAt <= CreateObject("roDateTime").AsSeconds() and m.qrTask.requestState = "WAITING"
+        requestQrTaskRefresh()
+    end if
+end sub
+
+sub updateExpiryLabel(expiresAt as dynamic)
+    if expiresAt = invalid or expiresAt <= 0 then return
+    remaining = expiresAt - CreateObject("roDateTime").AsSeconds()
+    timerLabel = RokuCore.GetLocalizedString(GetGlobalAA(), ["QRCODE_SCREEN", "CODE_TIMER_LABEL"], "Code Expires in")
+    m.expiryLabel.text = timerLabel + ": " + formatQrCountdown(remaining)
+end sub
+
+function formatQrCountdown(remaining as integer) as string
+    if remaining < 0 then remaining = 0
+    minutes = Int(remaining / 60)
+    seconds = remaining mod 60
+    minuteText = minutes.ToStr()
+    secondText = seconds.ToStr()
+    if seconds < 10 then secondText = "0" + secondText
+    return minuteText + ":" + secondText
+end function
+
 sub onStatus(event as object)
-    m.status.text = event.getData()
+    value = event.getData()
+    if value <> invalid then m.status.text = value.ToStr()
 end sub
 
 sub onQrState(event as object)
     state = event.getData()
-    if state = "SUCCESS"
-        scene = m.top.getScene()
-        if scene <> invalid and scene.hasField("navigationEvent")
-            events = new NavigationEvents()
-            scene.navigationEvent = events.reset(AppRoutes.HOME)
+    if state = "EXPIRED" and m.qrTask.requestState <> "EXPIRED" then return
+    if state = "WAITING"
+        if m.qrTask.imageUri = "" and m.allowQr and isQrImageEnabled()
+            m.qrUnavailable.text = "The activation code is ready, but its QR image was not provided. Enter the code or retry."
+            ' m.retryButton.visible = true
+        else if m.qrTask.imageUri = "" and m.allowQr
+            m.qrUnavailable.text = "QR images are disabled for this market. Enter the activation code to continue."
         end if
+    else if state = "REFRESHING" or state = "LOADING"
+        if state = "REFRESHING" then clearQrPresentation()
+        ' m.retryButton.visible = false
     else if state = "ERROR" or state = "EXPIRED"
-        m.guestButton.visible = true
+        m.expiryTimer.control = "STOP"
+        ' m.retryButton.visible = m.allowQr
+        if state = "EXPIRED"
+            clearQrPresentation()
+            requestQrTaskRefresh()
+        else if m.qrTask.qrCode = ""
+            m.qrUnavailable.text = "An activation code is not available. Check your connection and retry."
+        end if
+    else if state = "SUCCESS"
+        m.expiryTimer.control = "STOP"
+        ' m.retryButton.visible = false
+        navigate(AppRoutes.HOME, "reset")
     end if
+    refreshChoiceButtons()
+end sub
+
+sub onRetry(event as object)
+    if not m.allowQr then return
+    m.qrTaskStarted = false
+    if m.qrTask.state = "run"
+        m.qrTaskPending = true
+        m.qrTask.control = "STOP"
+    else
+        startQrTask()
+    end if
+end sub
+
+sub onSignIn(event as object)
+    navigate(AppRoutes.SIGN_IN, "navigate", { allowQr: m.allowQr, allowGuest: m.allowGuest, qrSettings: m.qrSettings })
 end sub
 
 sub onGuest(event as object)
+    if not m.allowGuest then return
     repository = new DataLayer.StartupStateRepositoryImpl()
-    RokuCore.SetGuestAuthenticationState(GetGlobalAA(), repository)
+    if not RokuCore.setGuestAuthenticationState(GetGlobalAA(), repository)
+        ' m.status.text = "The previous account could not be cleared from device storage."
+        scene = m.top.getScene()
+        if scene <> invalid and scene.hasField("setToastData")
+            ' scene.setToastData = { message: m.status.text }
+        end if
+        return
+    end if
+    navigate(AppRoutes.HOME, "reset")
+end sub
+
+sub navigate(route as string, actionType = "navigate" as string, params = {} as object)
     scene = m.top.getScene()
     if scene <> invalid and scene.hasField("navigationEvent")
         events = new NavigationEvents()
-        scene.navigationEvent = events.reset(AppRoutes.HOME)
+        if actionType = "reset"
+            scene.navigationEvent = events.reset(route)
+        else if actionType = "back"
+            scene.navigationEvent = events.back()
+        else
+            scene.navigationEvent = events.navigate(route, params)
+        end if
     end if
 end sub
 
-function setInitialFocus() as boolean
-    m.guestButton.setFocus(true)
-    return m.guestButton.hasFocus()
+function isQrImageEnabled() as boolean
+    settings = m.qrSettings
+    if settings = invalid or settings.show_qr_image = invalid then return true
+    value = settings.show_qr_image
+    if LCase(type(value)) = "string" or LCase(type(value)) = "rostring" then return LCase(value.ToStr()) = "true"
+    return value = true
 end function
+
+sub refreshChoiceButtons()
+    m.choiceButtons = []
+    if m.signInButton.visible then m.choiceButtons.Push(m.signInButton)
+    if m.guestButton.visible then m.choiceButtons.Push(m.guestButton)
+    m.focusIndex = 0
+end sub
+
+function setInitialFocus() as boolean
+    refreshChoiceButtons()
+    if m.choiceButtons.Count() = 0 then return false
+    m.choiceButtons[0].setFocus(true)
+    return m.choiceButtons[0].hasFocus()
+end function
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press or m.choiceButtons.Count() = 0 then return false
+    if key = "back"
+        if m.allowBack
+            navigate("", "back")
+        end if
+        return true
+    end if
+    if key = "left" or key = "right"
+        focusedIndex = m.focusIndex
+        for index = 0 to m.choiceButtons.Count() - 1
+            if m.choiceButtons[index].hasFocus()
+                focusedIndex = index
+                exit for
+            end if
+        end for
+        if key = "left" and focusedIndex > 0
+            m.focusIndex = focusedIndex - 1
+        else if key = "right" and focusedIndex < m.choiceButtons.Count() - 1
+            m.focusIndex = focusedIndex + 1
+        else
+            return true
+        end if
+        m.choiceButtons[m.focusIndex].setFocus(true)
+        return true
+    else if key = "up" or key = "down"
+        if key = "down"
+            if m.choiceButtons.Count() > 0 then m.choiceButtons[0].setFocus(true)
+        else if key = "up"
+            for each choiceButton in m.choiceButtons
+                if choiceButton.hasFocus()
+                    ' m.retryButton.setFocus(true)
+                    exit for
+                end if
+            end for
+        end if
+        return true
+    end if
+    return false
+end function
+sub applyShapeEffects()
+    ' QR: rounded white backing + rounded image (radius 25, no border/gradient)
+    applyVisualNodeEffect(m.qrFrame, 25, 0, 0, invalid, invalid, "none", 0)
+    if m.qrImage.hasField("shaderCompatible") then m.qrImage.shaderCompatible = true
+    applyVisualNodeEffect(m.qrImage, 25, 0, 0, invalid, invalid, "none", 0)
+
+    ' Expiry chip
+    applyVisualNodeEffect(m.expiryChip, 12, 0, 0, invalid, invalid, "none", 0)
+
+    ' Step circles (radius = half of 60)
+    applyVisualNodeEffect(m.top.findNode("stepCircle1"), 30, 0, 0, invalid, invalid, "none", 0)
+    applyVisualNodeEffect(m.top.findNode("stepCircle2"), 30, 0, 0, invalid, invalid, "none", 0)
+end sub

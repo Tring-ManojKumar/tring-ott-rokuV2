@@ -1,12 +1,16 @@
 import "pkg:/services/AuthService.bs"
 import "pkg:/data/repositories/StartupStateRepositoryImpl.bs"
 import "pkg:/source/rokuCore/GlobalConfigurationManager.bs"
+import "pkg:/utils/logging/Logger.bs"
 
 sub init()
     m.top.functionName = "execute"
 end sub
 
 sub execute()
+    m.top.qrCode = ""
+    m.top.imageUri = ""
+    m.top.expiresAt = 0
     m.top.requestState = "LOADING"
     m.top.statusText = "Generating activation code..."
     service = new DataLayer.AuthService(invalid, GetGlobalAA())
@@ -16,55 +20,41 @@ sub execute()
         visitorId = deviceInfo.GetChannelClientId()
         if visitorId = invalid then visitorId = ""
     end if
-    result = service.generateQrCode(visitorId)
-    if result = invalid or not result.ok
-        m.top.statusText = "Could not generate an activation code."
+    challenge = requestQrChallenge(service, visitorId, m.top.qrSettings)
+    if not challenge.ok
+        m.top.statusText = challenge.message
         m.top.requestState = "ERROR"
         return
     end if
-    provider = service.getProvider()
-    code = extractQrCode(result.data, provider)
-    if code = ""
-        m.top.statusText = "The activation code response was invalid."
-        m.top.requestState = "ERROR"
-        return
-    end if
-    m.top.qrCode = code
-    m.top.imageUri = resolveQrImageUri(result.data)
-    intervalMs = extractPollInterval(result.data)
-    expiresAt = extractExpiresAt(result.data)
-    m.top.statusText = "Scan the QR code or enter code " + code
-    m.top.requestState = "WAITING"
+    applyQrChallenge(challenge)
+    provider = challenge.provider
+    code = challenge.code
+    intervalMs = challenge.intervalMs
+    expiresAt = challenge.expiresAt
+    pollFailures = 0
     while true
         if m.top.state = "stop" then return
-        nowMs = CreateObject("roDateTime").AsSeconds() * 1000
-        if expiresAt > 0 and nowMs >= expiresAt
-            m.top.statusText = "The activation code expired."
-            m.top.requestState = "LOADING"
-            result = service.generateQrCode(visitorId)
-            if result = invalid or not result.ok
-                m.top.statusText = "Could not refresh the expired activation code."
-                m.top.requestState = "EXPIRED"
-                return
-            end if
-            provider = service.getProvider()
-            code = extractQrCode(result.data, provider)
-            if code = ""
-                m.top.statusText = "The refreshed activation code was invalid."
-                m.top.requestState = "EXPIRED"
-                return
-            end if
-            m.top.qrCode = code
-            m.top.imageUri = resolveQrImageUri(result.data)
-            intervalMs = extractPollInterval(result.data)
-            expiresAt = extractExpiresAt(result.data)
-            m.top.statusText = "Activation code refreshed. Scan or enter " + code
-            m.top.requestState = "WAITING"
+        now = CreateObject("roDateTime").AsSeconds()
+        if expiresAt > 0 and now >= expiresAt
+            m.top.statusText = "Activation code expired. Generating a new code..."
+            m.top.requestState = "EXPIRED"
+            return
         end if
         Sleep(intervalMs)
+        if m.top.state = "stop" then return
+        if expiresAt > 0 and CreateObject("roDateTime").AsSeconds() >= expiresAt then continue while
         check = service.checkQrCode(code, visitorId)
         if check = invalid or not check.ok
-            m.top.statusText = "Waiting for activation..."
+            pollFailures = pollFailures + 1
+            if check <> invalid and check.userMessage <> invalid
+                m.top.statusText = check.userMessage
+            else
+                m.top.statusText = "Could not check activation status. Retrying..."
+            end if
+            if pollFailures >= 3
+                m.top.requestState = "ERROR"
+                return
+            end if
         else if isQrReady(check.data, provider)
             sessionResponse = normalizeQrSession(check.data, provider)
             if sessionResponse = invalid
@@ -94,23 +84,68 @@ sub execute()
                 m.top.requestState = "ERROR"
                 return
             end if
+            GetGlobalAA().userInfo = {}
+            RokuCore.setSubscriptionState(GetGlobalAA(), {})
             serviceAfterAuth = new DataLayer.AuthService(invalid, GetGlobalAA())
             profile = serviceAfterAuth.getAccountDetails()
-            if profile <> invalid and profile.ok
-                RokuCore.setAccountProfile(GetGlobalAA(), profile.data)
+            if profile = invalid or not profile.ok
+                clearedSession = repository.clearUserSession()
+                RokuCore.clearRuntimeAuthenticationState(GetGlobalAA())
+                if not clearedSession
+                    m.top.statusText = "Activation succeeded, but profile loading and session cleanup both failed."
+                else
+                    m.top.statusText = "Activation succeeded, but account details could not be loaded. Please retry."
+                end if
+                m.top.requestState = "ERROR"
+                return
             end if
-            if profile <> invalid and profile.ok and serviceAfterAuth.getProvider() = "cleeng"
+            RokuCore.setAccountProfile(GetGlobalAA(), profile.data)
+            if serviceAfterAuth.getProvider() = "cleeng"
                 subscriptions = serviceAfterAuth.getSubscriptions()
                 if subscriptions <> invalid and subscriptions.ok
                     RokuCore.setSubscriptionState(GetGlobalAA(), subscriptions.data)
+                else
+                    AppLogWarn("QrAuthenticationTask", "Subscription restore failed after QR activation.")
                 end if
             end if
             m.top.session = repository.readUserSession()
             m.top.statusText = "Activation complete."
             m.top.requestState = "SUCCESS"
             return
+        else
+            pollFailures = 0
+            m.top.statusText = "Waiting for activation..."
         end if
     end while
+end sub
+
+function requestQrChallenge(service as object, visitorId as string, settings as dynamic) as object
+    result = service.generateQrCode(visitorId)
+    if result = invalid or not result.ok
+        message = "Could not generate an activation code. Check your connection and retry."
+        if result <> invalid and result.userMessage <> invalid then message = result.userMessage
+        return { ok: false, message: message }
+    end if
+    provider = service.getProvider()
+    code = extractQrCode(result.data, provider)
+    if code = "" then return { ok: false, message: "The activation code response was invalid." }
+    print "Generated QR challenge: " ; { ok: true, provider: provider, code: code, imageUri: resolveQrImageUri(result.data, settings), intervalMs: extractPollInterval(result.data), expiresAt: extractExpiresAt(result.data, settings) }
+    return {
+        ok: true
+        provider: provider
+        code: code
+        imageUri: resolveQrImageUri(result.data, settings)
+        intervalMs: extractPollInterval(result.data)
+        expiresAt: extractExpiresAt(result.data, settings)
+    }
+end function
+
+sub applyQrChallenge(challenge as object)
+    m.top.qrCode = challenge.code
+    m.top.imageUri = challenge.imageUri
+    m.top.expiresAt = challenge.expiresAt
+    m.top.statusText = "Activation code ready. Scan the QR code or enter the code shown."
+    m.top.requestState = "WAITING"
 end sub
 
 function extractQrCode(payload as dynamic, provider as string) as string
@@ -127,6 +162,11 @@ function extractQrCode(payload as dynamic, provider as string) as string
         candidates.Push(payload.data.AuthCode)
         candidates.Push(payload.data.qr_code)
         candidates.Push(payload.data.QrCode)
+        if payload.data.data <> invalid
+            candidates.Push(payload.data.data.code)
+            candidates.Push(payload.data.data.authCode)
+            candidates.Push(payload.data.data.qr_code)
+        end if
     end if
     if payload.responseData <> invalid
         candidates.Push(payload.responseData.code)
@@ -136,8 +176,13 @@ function extractQrCode(payload as dynamic, provider as string) as string
         if payload.responseData.data <> invalid
             candidates.Push(payload.responseData.data.code)
             candidates.Push(payload.responseData.data.authCode)
+            if payload.responseData.data.data <> invalid
+                candidates.Push(payload.responseData.data.data.code)
+                candidates.Push(payload.responseData.data.data.authCode)
+            end if
         end if
     end if
+    if payload.auth <> invalid then candidates.Push(payload.auth.code)
     for each candidate in candidates
         if candidate <> invalid and LCase(type(candidate)) <> "roassociativearray" and candidate.ToStr().Trim() <> ""
             return candidate.ToStr()
@@ -160,6 +205,11 @@ function extractQrImage(payload as dynamic) as string
         candidates.Push(payload.data.qrImageUrl)
         candidates.Push(payload.data.qr_image_url)
         candidates.Push(payload.data.image)
+        if payload.data.data <> invalid
+            candidates.Push(payload.data.data.qrImageUrl)
+            candidates.Push(payload.data.data.qr_image_url)
+            candidates.Push(payload.data.data.image)
+        end if
     end if
     if payload.responseData <> invalid
         candidates.Push(payload.responseData.qrImage)
@@ -170,6 +220,10 @@ function extractQrImage(payload as dynamic) as string
         if payload.responseData.data <> invalid
             candidates.Push(payload.responseData.data.qrImageUrl)
             candidates.Push(payload.responseData.data.qr_image_url)
+            if payload.responseData.data.data <> invalid
+                candidates.Push(payload.responseData.data.data.qrImageUrl)
+                candidates.Push(payload.responseData.data.data.qr_image_url)
+            end if
         end if
     end if
     for each candidate in candidates
@@ -181,81 +235,113 @@ function extractQrImage(payload as dynamic) as string
     return ""
 end function
 
-function resolveQrImageUri(payload as dynamic) as string
-    globalNode = GetGlobalAA()
-    resolved = invalid
-    if globalNode <> invalid then resolved = globalNode.resolvedConfig
-    authentication = invalid
-    if resolved <> invalid then authentication = resolved.authentication
-    settings = invalid
-    if authentication <> invalid then settings = authentication.qr_settings
-    if settings = invalid then return ""
-    showQrImage = settings.show_qr_image
-    if showQrImage <> true
-        if showQrImage = invalid or LCase(showQrImage.ToStr()) <> "true" then return ""
+function resolveQrImageUri(payload as dynamic, settings as dynamic) as string
+    showQrImage = invalid
+    if settings <> invalid then showQrImage = settings.show_qr_image
+    if showQrImage <> invalid
+        enabled = showQrImage = true
+        if LCase(type(showQrImage)) = "string" or LCase(type(showQrImage)) = "rostring"
+            enabled = LCase(showQrImage.ToStr()) = "true"
+        end if
+        if not enabled then return ""
     end if
 
     imageUri = extractQrImage(payload)
     if imageUri <> "" then return imageUri
-    if settings.qr_image_url <> invalid then return settings.qr_image_url.ToStr()
+    if settings <> invalid and settings.qr_image_url <> invalid then return settings.qr_image_url.ToStr()
     return ""
 end function
 
 function extractPollInterval(payload as dynamic) as integer
     interval = invalid
+    intervalField = ""
     if payload <> invalid
-        interval = payload.pollInterval
-        if interval = invalid then interval = payload.poll_interval
+        if payload.interval <> invalid then interval = payload.interval : intervalField = "interval"
+        if interval = invalid and payload.pollInterval <> invalid then interval = payload.pollInterval : intervalField = "pollInterval"
+        if interval = invalid and payload.poll_interval <> invalid then interval = payload.poll_interval : intervalField = "poll_interval"
         if payload.data <> invalid
-            if interval = invalid then interval = payload.data.pollInterval
-            if interval = invalid then interval = payload.data.poll_interval
+            if interval = invalid and payload.data.interval <> invalid then interval = payload.data.interval : intervalField = "interval"
+            if interval = invalid and payload.data.pollInterval <> invalid then interval = payload.data.pollInterval : intervalField = "pollInterval"
+            if interval = invalid and payload.data.poll_interval <> invalid then interval = payload.data.poll_interval : intervalField = "poll_interval"
+            if payload.data.data <> invalid and interval = invalid
+                if payload.data.data.interval <> invalid then interval = payload.data.data.interval : intervalField = "interval"
+                if interval = invalid and payload.data.data.pollInterval <> invalid then interval = payload.data.data.pollInterval : intervalField = "pollInterval"
+                if interval = invalid and payload.data.data.poll_interval <> invalid then interval = payload.data.data.poll_interval : intervalField = "poll_interval"
+            end if
+        end if
+        if payload.responseData <> invalid and interval = invalid
+            if payload.responseData.interval <> invalid then interval = payload.responseData.interval : intervalField = "interval"
+            if interval = invalid and payload.responseData.pollInterval <> invalid then interval = payload.responseData.pollInterval : intervalField = "pollInterval"
+            if interval = invalid and payload.responseData.poll_interval <> invalid then interval = payload.responseData.poll_interval : intervalField = "poll_interval"
         end if
     end if
     if interval = invalid or Val(interval.ToStr()) <= 0 then return 5000
     value = Val(interval.ToStr())
-    if value < 1000 then return value * 1000
+    if intervalField <> "interval" and value < 1000
+        value = value * 1000
+    end if
+    if value < 500 then value = 500
+    if value > 30000 then value = 30000
     return value
 end function
 
-function extractExpiresAt(payload as dynamic) as longinteger
+function extractExpiresAt(payload as dynamic, settings = invalid as dynamic) as longinteger
     expiresAt = invalid
     expiresIn = invalid
+    expiresInMilliseconds = false
     if payload <> invalid
         expiresAt = payload.expiresAt
         if expiresAt = invalid then expiresAt = payload.expires_at
         expiresIn = payload.expiresIn
+        if expiresIn <> invalid then expiresInMilliseconds = true
         if expiresIn = invalid then expiresIn = payload.expires_in
         if payload.data <> invalid
             if expiresAt = invalid then expiresAt = payload.data.expiresAt
             if expiresAt = invalid then expiresAt = payload.data.expires_at
-            if expiresIn = invalid then expiresIn = payload.data.expiresIn
+            if expiresIn = invalid and payload.data.expiresIn <> invalid
+                expiresIn = payload.data.expiresIn
+                expiresInMilliseconds = true
+            end if
             if expiresIn = invalid then expiresIn = payload.data.expires_in
+        end if
+        if payload.responseData <> invalid
+            if expiresAt = invalid then expiresAt = payload.responseData.expiresAt
+            if expiresAt = invalid then expiresAt = payload.responseData.expires_at
+            if expiresIn = invalid and payload.responseData.expiresIn <> invalid
+                expiresIn = payload.responseData.expiresIn
+                expiresInMilliseconds = true
+            end if
+            if expiresIn = invalid then expiresIn = payload.responseData.expires_in
         end if
     end if
     if expiresAt <> invalid
-        value = Val(expiresAt.ToStr())
-        if value > 1000000000000 then return value
-        if value > 1000000000 then return value * 1000
+        value = expiresAt.ToStr().ToDouble()
+        if value > 1000000000000# then return value / 1000#
+        if value > 1000000000# then return value
     end if
     if expiresIn <> invalid
-        value = Val(expiresIn.ToStr())
+        value = expiresIn.ToStr().ToDouble()
         if value > 0
-            durationSeconds = value / 1000
-            return (CreateObject("roDateTime").AsSeconds() + durationSeconds) * 1000
+            durationSeconds = value
+            if expiresInMilliseconds or durationSeconds > 10000 then durationSeconds = durationSeconds / 1000#
+            return CreateObject("roDateTime").AsSeconds() + durationSeconds
         end if
     end if
-    globalNode = GetGlobalAA()
-    resolved = invalid
-    if globalNode <> invalid then resolved = globalNode.resolvedConfig
-    qrRefreshSeconds = 600
-    if resolved <> invalid
-        authentication = resolved.authentication
-        if authentication <> invalid and authentication.qr_refersh_code_time <> invalid
-            qrRefreshSeconds = Val(authentication.qr_refersh_code_time.ToStr())
+    qrRefreshSeconds = 0
+    if settings <> invalid
+        if settings.qr_refersh_code_time <> invalid
+            qrRefreshSeconds = settings.qr_refersh_code_time.ToStr().ToInt()
+        else if settings.qr_refresh_code_time <> invalid
+            qrRefreshSeconds = settings.qr_refresh_code_time.ToStr().ToInt()
         end if
     end if
-    if qrRefreshSeconds <= 0 then qrRefreshSeconds = 600
-    return (CreateObject("roDateTime").AsSeconds() + qrRefreshSeconds) * 1000
+    if qrRefreshSeconds <= 0
+        AppLogWarn("QrAuthenticationTask", "QR refresh interval is missing or invalid; defaulting to 300 seconds.")
+        qrRefreshSeconds = 300
+    else
+        AppLogInfo("QrAuthenticationTask", "Using configured QR refresh interval: " + qrRefreshSeconds.ToStr() + " seconds.")
+    end if
+    return CreateObject("roDateTime").AsSeconds() + qrRefreshSeconds
 end function
 
 function isQrReady(payload as dynamic, provider as string) as boolean
@@ -266,21 +352,42 @@ function isQrReady(payload as dynamic, provider as string) as boolean
             status = data.data.status
             if status <> invalid then return LCase(status.ToStr()) = "authenticated"
         end if
+        if data <> invalid and data.status <> invalid then return LCase(data.status.ToStr()) = "authenticated"
         responseData = payload.responseData
         if responseData <> invalid
             status = responseData.status
             if status <> invalid then return LCase(status.ToStr()) = "authenticated"
+            if responseData.data <> invalid and responseData.data.status <> invalid
+                return LCase(responseData.data.status.ToStr()) = "authenticated"
+            end if
         end if
         return false
+    end if
+    if provider = "custom"
+        ready = payload.ready
+        if ready = invalid and payload.data <> invalid then ready = payload.data.ready
+        if ready = invalid and payload.responseData <> invalid then ready = payload.responseData.ready
+        if ready = invalid and payload.data <> invalid and payload.data.data <> invalid then ready = payload.data.data.ready
+        if ready = invalid and payload.responseData <> invalid and payload.responseData.data <> invalid then ready = payload.responseData.data.ready
+        if ready = true
+            return true
+        else if ready <> invalid and (LCase(type(ready)) = "string" or LCase(type(ready)) = "rostring")
+            return LCase(ready.ToStr()) = "true"
+        end if
     end if
     status = payload.status
     if status = invalid and payload.data <> invalid then status = payload.data.status
     if status = invalid and payload.responseData <> invalid then status = payload.responseData.status
+    if status = invalid and payload.data <> invalid and payload.data.data <> invalid then status = payload.data.data.status
+    if status = invalid and payload.responseData <> invalid and payload.responseData.data <> invalid then status = payload.responseData.data.status
     if status <> invalid then
         normalized = LCase(status.ToStr())
         return normalized = "authenticated" or normalized = "ready" or normalized = "success"
     end if
     if payload.responseData <> invalid
+        if payload.responseData.data <> invalid
+            return payload.access_token <> invalid or payload.AccessToken <> invalid or payload.token <> invalid or payload.responseData.access_token <> invalid or payload.responseData.AccessToken <> invalid or payload.responseData.token <> invalid or payload.responseData.data.access_token <> invalid or payload.responseData.data.AccessToken <> invalid or payload.responseData.data.token <> invalid
+        end if
         return payload.access_token <> invalid or payload.AccessToken <> invalid or payload.token <> invalid or payload.responseData.access_token <> invalid or payload.responseData.AccessToken <> invalid or payload.responseData.token <> invalid
     end if
     return payload.access_token <> invalid or payload.AccessToken <> invalid or payload.token <> invalid
@@ -294,6 +401,9 @@ function normalizeQrSession(payload as dynamic, provider as string) as dynamic
         if data <> invalid and data.token <> invalid
             return { access_token: data.token.ToStr() }
         end if
+        if data <> invalid and data.data <> invalid and data.data.token <> invalid
+            return { access_token: data.data.token.ToStr() }
+        end if
     end if
     if payload.data <> invalid and payload.data.access_token <> invalid
         return payload.data
@@ -306,6 +416,11 @@ function extractCustomUsername(payload as dynamic) as string
     if payload.username <> invalid then return payload.username.ToStr()
     if payload.data <> invalid and payload.data.username <> invalid then return payload.data.username.ToStr()
     if payload.responseData <> invalid and payload.responseData.username <> invalid then return payload.responseData.username.ToStr()
+    if payload.auth <> invalid and payload.auth.username <> invalid then return payload.auth.username.ToStr()
+    if payload.data <> invalid and payload.data.auth <> invalid and payload.data.auth.username <> invalid then return payload.data.auth.username.ToStr()
+    if payload.data <> invalid and payload.data.data <> invalid and payload.data.data.auth <> invalid and payload.data.data.auth.username <> invalid then return payload.data.data.auth.username.ToStr()
+    if payload.responseData <> invalid and payload.responseData.auth <> invalid and payload.responseData.auth.username <> invalid then return payload.responseData.auth.username.ToStr()
+    if payload.responseData <> invalid and payload.responseData.data <> invalid and payload.responseData.data.auth <> invalid and payload.responseData.data.auth.username <> invalid then return payload.responseData.data.auth.username.ToStr()
     return ""
 end function
 
@@ -314,5 +429,10 @@ function extractCustomAnswer(payload as dynamic) as string
     if payload.answer <> invalid then return payload.answer.ToStr()
     if payload.data <> invalid and payload.data.answer <> invalid then return payload.data.answer.ToStr()
     if payload.responseData <> invalid and payload.responseData.answer <> invalid then return payload.responseData.answer.ToStr()
+    if payload.auth <> invalid and payload.auth.answer <> invalid then return payload.auth.answer.ToStr()
+    if payload.data <> invalid and payload.data.auth <> invalid and payload.data.auth.answer <> invalid then return payload.data.auth.answer.ToStr()
+    if payload.data <> invalid and payload.data.data <> invalid and payload.data.data.auth <> invalid and payload.data.data.auth.answer <> invalid then return payload.data.data.auth.answer.ToStr()
+    if payload.responseData <> invalid and payload.responseData.auth <> invalid and payload.responseData.auth.answer <> invalid then return payload.responseData.auth.answer.ToStr()
+    if payload.responseData <> invalid and payload.responseData.data <> invalid and payload.responseData.data.auth <> invalid and payload.responseData.data.auth.answer <> invalid then return payload.responseData.data.auth.answer.ToStr()
     return ""
 end function

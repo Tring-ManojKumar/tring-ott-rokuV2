@@ -1,0 +1,16 @@
+import "pkg:/components/presentation/screens/Auth/QRCodeScreen.bs"
+
+namespace tests.components
+    @suite("QR countdown display")
+    class QrCountdownTests extends rooibos.BaseTestSuite
+        @describe("Countdown formatting")
+        @it("formats the countdown like V1, padding seconds but not minutes")
+        function formatsCountdown()
+            m.assertEqual(formatQrCountdown(300), "5:00")
+            m.assertEqual(formatQrCountdown(65), "1:05")
+            m.assertEqual(formatQrCountdown(9), "0:09")
+            m.assertEqual(formatQrCountdown(0), "0:00")
+            m.assertEqual(formatQrCountdown(-1), "0:00")
+        end function
+    end class
+end namespace

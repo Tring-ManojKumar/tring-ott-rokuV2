@@ -1,4 +1,5 @@
 import "pkg:/source/navigation/AppRoutes.bs"
+import "pkg:/source/navigation/AppNavigationConfig.bs"
 
 namespace tests.navigation
 
@@ -241,17 +242,26 @@ namespace tests.navigation
             m.assertCalls(spy, ["navigate", "back", "replace", "reset"])
         end function
 
-        @it("replaces the onboarding auth-check placeholder so back cannot reopen onboarding")
+        @it("replaces the onboarding auth-check placeholder with QR so back cannot reopen onboarding")
         function onboardingAuthCheckDoesNotRemainInBackStack()
             stack = new RokuMvvmClean.RokuMvvmNavigationStack()
             stack.push(AppRoutes.AUTH_CHECK)
             stack.replace(AppRoutes.ONBOARDING)
             stack.replace(AppRoutes.AUTH_CHECK)
-            stack.replace(AppRoutes.LOGIN_DECIDER)
+            stack.replace(AppRoutes.QR_AUTH)
 
             m.assertEqual(stack.getSize(), 1)
             m.assertFalse(stack.canGoBack())
-            m.assertEqual(stack.getCurrentRoute().route, AppRoutes.LOGIN_DECIDER)
+            m.assertEqual(stack.getCurrentRoute().route, AppRoutes.QR_AUTH)
+        end function
+
+        @it("does not register the deprecated chooser or out-of-scope sign-up route")
+        function deprecatedAuthRoutesAreNotActive()
+            config = AppNavigationConfig.getConfig()
+            routes = config.routes
+            m.assertTrue(routes.doesExist(AppRoutes.QR_AUTH))
+            m.assertFalse(routes.doesExist(AppRoutes.LOGIN_DECIDER))
+            m.assertFalse(routes.doesExist(AppRoutes.SIGN_UP))
         end function
 
         private sub assertCalls(spy as dynamic, expected as object)

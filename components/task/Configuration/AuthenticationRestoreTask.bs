@@ -1,6 +1,8 @@
 import "pkg:/data/api/BaseApi.bs"
 import "pkg:/services/AuthService.bs"
+import "pkg:/data/repositories/StartupStateRepositoryImpl.bs"
 import "pkg:/source/rokuCore/GlobalConfigurationManager.bs"
+import "pkg:/utils/logging/Logger.bs"
 
 sub init()
     m.top.functionName = "execute"
@@ -9,18 +11,32 @@ end sub
 sub execute()
     m.top.requestState = "LOADING"
     m.top.session = invalid
+    m.top.errorMessage = ""
     api = new DataLayer.BaseApi(1, invalid, 30000, m.global)
     restoreResult = api.restoreSession()
     if restoreResult.status = "RESTORED"
         authService = new DataLayer.AuthService(api, m.global)
         profile = authService.getAccountDetails()
-        if profile <> invalid and profile.ok
+        if profile = invalid or not profile.ok
+            repository = new DataLayer.StartupStateRepositoryImpl()
+            clearedSession = repository.clearUserSession()
+            RokuCore.clearRuntimeAuthenticationState(m.global)
+            if not clearedSession
+                m.top.errorMessage = "The expired account session could not be cleared from device storage."
+                m.top.requestState = "ERROR"
+                return
+            end if
+            restoreResult = { status: "EXPIRED", session: invalid }
+        else
             RokuCore.setAccountProfile(m.global, profile.data)
         end if
-        if authService.getProvider() = "cleeng"
+        RokuCore.setSubscriptionState(m.global, {})
+        if restoreResult.status = "RESTORED" and authService.getProvider() = "cleeng"
             subscriptions = authService.getSubscriptions()
             if subscriptions <> invalid and subscriptions.ok
                 RokuCore.setSubscriptionState(m.global, subscriptions.data)
+            else
+                AppLogWarn("AuthenticationRestoreTask", "Subscription restore failed; authenticated session remains active.")
             end if
         end if
     end if

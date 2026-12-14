@@ -64,8 +64,10 @@ sub init()
     m.homeConfigurationTask.observeField("state", "onHomeConfigurationTaskStateChanged")
     m.authenticationRestoreTask = m.top.findNode("authenticationRestoreTask")
     m.authenticationRestoreTask.observeField("requestState", "onAuthenticationRestoreStateChanged")
+    m.authenticationRestoreTask.observeField("state", "onAuthenticationRestoreTaskStateChanged")
     m.authenticationRestoreStarted = false
     m.authenticationRestoreCompleted = false
+    m.authenticationRestoreRunPending = false
     m.homeConfigurationStarted = false
     m.configurationRunPending = false
     m.homeConfigurationRunPending = false
@@ -247,7 +249,11 @@ sub onGlobalErrorRetryRequested(event as object)
         m.pendingFailure = { message: m.globalErrorScreen.message, retryAction: m.errorRetryAction, errorResult: invalid, isOffline: true }
         return
     end if
-    if m.errorRetryAction = "HOME_CONFIG"
+    if m.errorRetryAction = "AUTH_RESTORE"
+        m.authenticationRestoreStarted = false
+        m.authenticationRestoreCompleted = false
+        startAuthenticationRestore()
+    else if m.errorRetryAction = "HOME_CONFIG"
         startHomeConfigurationRetry()
     else
         startConfiguration()
@@ -297,7 +303,23 @@ end sub
 sub startAuthenticationRestore()
     if m.authenticationRestoreStarted or m.authenticationRestoreTask = invalid then return
     m.authenticationRestoreStarted = true
-    m.authenticationRestoreTask.control = "RUN"
+    m.authenticationRestoreRunPending = true
+    advanceAuthenticationRestoreTask()
+end sub
+
+sub advanceAuthenticationRestoreTask()
+    if not m.authenticationRestoreRunPending then return
+    state = m.authenticationRestoreTask.state
+    if state = "done"
+        m.authenticationRestoreTask.control = "STOP"
+    else if state = "stop" or state = "init"
+        m.authenticationRestoreRunPending = false
+        m.authenticationRestoreTask.control = "RUN"
+    end if
+end sub
+
+sub onAuthenticationRestoreTaskStateChanged(event as object)
+    if m.authenticationRestoreRunPending then advanceAuthenticationRestoreTask()
 end sub
 
 sub onAuthenticationRestoreStateChanged(event as object)
@@ -314,6 +336,11 @@ sub onAuthenticationRestoreStateChanged(event as object)
         m.authenticationRestoreCompleted = true
         RokuCore.setConfigurationStatus(globalNode, "AUTHENTICATION_EXPIRED")
         routeUnpersistedAuthentication(globalNode)
+    else if state = "ERROR"
+        m.authenticationRestoreCompleted = true
+        message = m.authenticationRestoreTask.errorMessage
+        if message = invalid or message = "" then message = "The saved account could not be safely restored."
+        showConfigurationFailure(message, "AUTH_RESTORE")
     end if
 end sub
 
@@ -453,38 +480,31 @@ sub routeUnpersistedAuthentication(resolvedNode as dynamic, onboardingJustComple
     end if
 
     if not isAuthenticationEnabled(resolvedNode.resolvedConfig)
-        RokuCore.setGuestAuthenticationState(resolvedNode)
+        if not RokuCore.setGuestAuthenticationState(resolvedNode)
+            showConfigurationFailure("The previous account could not be cleared from device storage.")
+            return
+        end if
         startSecondAppConfiguration()
         return
     end if
 
     allowQr = isQrAuthenticationEnabled(resolvedNode.resolvedConfig)
     allowGuest = isGuestModeEnabled(resolvedNode.resolvedConfig)
-    allowSignIn = true
-    allowSignUp = canShowSignUpButton(resolvedNode.resolvedConfig)
+    qrSettings = {}
+    authentication = resolvedNode.resolvedConfig.authentication
+    if authentication <> invalid and authentication.qr_settings <> invalid then qrSettings = authentication.qr_settings
     RokuCore.setConfigurationStatus(resolvedNode, "AUTHENTICATION_REQUIRED")
 
-    ' When QR auth is enabled, use the QR activation screen as the auth landing page.
-    if allowQr
-        handled = m.framework.replace(AppRoutes.QR_AUTH)
-        if handled
-            observeActiveScreenReadiness()
-        else
-            showConfigurationFailure("QR authentication navigation could not be initialized.")
-        end if
-        return
-    end if
-
-    handled = m.framework.replace(AppRoutes.LOGIN_DECIDER, {
+    ' Keep one authentication landing route; market flags control which actions it offers.
+    handled = m.framework.replace(AppRoutes.QR_AUTH, {
         allowQr: allowQr
         allowGuest: allowGuest
-        allowSignIn: allowSignIn
-        allowSignUp: allowSignUp
+        qrSettings: qrSettings
     })
     if handled
         observeActiveScreenReadiness()
     else
-        showConfigurationFailure("Authentication navigation could not be initialized.")
+        showConfigurationFailure("QR authentication navigation could not be initialized.")
     end if
 end sub
 
@@ -502,25 +522,6 @@ sub onAnalyticsEventChanged(event as object)
     if analyticsEvent = invalid then return
     appLogInfo("RootScene", "Analytics event received: " + FormatJson(analyticsEvent))
 end sub
-
-function canShowSignUpButton(resolved as dynamic) as boolean
-    if resolved = invalid then return false
-    platforms = resolved.platforms
-    if platforms <> invalid and platforms.build_version <> invalid
-        configuredVersion = platforms.build_version.version
-        localVersion = RokuCore.getAppBuildVersion()
-        if configuredVersion <> invalid and localVersion <> "" and Val(configuredVersion.ToStr()) = Val(localVersion)
-            if platforms.build_version.can_show_signup_button <> invalid
-                return platforms.build_version.can_show_signup_button = true
-            end if
-        end if
-    end if
-    if platforms <> invalid and platforms.can_show_signup_button <> invalid
-        return platforms.can_show_signup_button = true
-    end if
-    authentication = resolved.authentication
-    return authentication <> invalid and authentication.can_show_signup_button = true
-end function
 
 function isQrAuthenticationEnabled(resolved as dynamic) as boolean
     if resolved = invalid then return false
@@ -595,7 +596,7 @@ function isSplashDismissalRoute() as boolean
     currentRoute = m.framework.getCurrentRoute()
     if currentRoute = invalid or currentRoute.route = invalid then return false
     route = currentRoute.route
-    return route = AppRoutes.ONBOARDING or route = AppRoutes.LOGIN_DECIDER or route = AppRoutes.SIGN_IN or route = AppRoutes.QR_AUTH or route = AppRoutes.HOME
+    return route = AppRoutes.ONBOARDING or route = AppRoutes.SIGN_IN or route = AppRoutes.QR_AUTH or route = AppRoutes.HOME
 end function
 
 sub onSplashMinimumElapsed(event as object)

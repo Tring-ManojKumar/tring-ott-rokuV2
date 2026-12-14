@@ -83,7 +83,6 @@ namespace RokuCore
         globalNode.idToken = ""
         globalNode.customerId = ""
         globalNode.expires = invalid
-        globalNode.userInfo = {}
         if session.refresh_token <> invalid then globalNode.refresh_token = session.refresh_token
         if session.idToken <> invalid then globalNode.idToken = session.idToken
         if session.customerId <> invalid then globalNode.customerId = session.customerId
@@ -97,46 +96,55 @@ namespace RokuCore
         if not repository.saveUserSession(response) then return false
         session = repository.readUserSession()
         if session = invalid then return false
+        globalNode.userInfo = {}
+        globalNode.subscription = {}
         setAuthenticatedState(globalNode, session)
         return getRuntimeAccessToken(globalNode) <> ""
     end function
 
     ' V1 keeps guest state in memory only; it does not write GUEST_TOKEN to Registry.
-    sub setGuestAuthenticationState(globalNode as dynamic, repository = invalid as dynamic)
-        if globalNode = invalid then return
+    function setGuestAuthenticationState(globalNode as dynamic, repository = invalid as dynamic) as boolean
+        if globalNode = invalid then return false
         if repository = invalid then repository = new DataLayer.StartupStateRepositoryImpl()
         ' Do not persist a guest record. Clear any previous account so the next
         ' launch cannot restore another user's refresh token or profile.
-        repository.clearUserSession()
+        clearedSession = repository.clearUserSession()
+        clearRuntimeAuthenticationState(globalNode)
+        if not clearedSession then return false
         globalNode.authenticationState = { status: "GUEST", isAuthenticated: false, isGuest: true }
         globalNode.user_access_token = "GUEST_TOKEN"
-        globalNode.refresh_token = ""
-        globalNode.idToken = ""
-        globalNode.customerId = ""
-        globalNode.expires = invalid
-        globalNode.isUserAuthenticated = false
         globalNode.userInfo = { id: "GUEST" }
-    end sub
+        return true
+    end function
 
     function clearAuthenticatedState(globalNode as dynamic, repository = invalid as dynamic) as boolean
         if globalNode = invalid then return false
         if repository = invalid then repository = new DataLayer.StartupStateRepositoryImpl()
         clearedSession = repository.clearUserSession()
         clearedProgress = repository.clearGuestProgress()
+        clearRuntimeAuthenticationState(globalNode)
         if not clearedSession or not clearedProgress
             return false
         end if
         globalNode.authenticationState = { status: "GUEST", isAuthenticated: false, isGuest: true }
         globalNode.user_access_token = "GUEST_TOKEN"
+        globalNode.userInfo = { id: "GUEST" }
+        return true
+    end function
+
+    sub clearRuntimeAuthenticationState(globalNode as dynamic)
+        if globalNode = invalid then return
+        globalNode.authenticationState = { status: "UNAUTHENTICATED", isAuthenticated: false, isGuest: false }
+        globalNode.user_access_token = ""
         globalNode.refresh_token = ""
         globalNode.idToken = ""
         globalNode.customerId = ""
         globalNode.expires = invalid
         globalNode.tokenRefreshInProgress = false
         globalNode.isUserAuthenticated = false
-        globalNode.userInfo = { id: "GUEST" }
-        return true
-    end function
+        globalNode.userInfo = {}
+        globalNode.subscription = {}
+    end sub
 
     function getRuntimeAccessToken(globalNode as dynamic) as string
         if globalNode = invalid or globalNode.isUserAuthenticated <> true then return ""

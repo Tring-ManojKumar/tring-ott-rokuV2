@@ -2,6 +2,7 @@
 <component name="AuthenticationRestoreTask" extends="Task">
     <interface>
         <field id="session" type="assocarray" />
+        <field id="errorMessage" type="string" value="" />
         <field id="requestState" type="string" value="IDLE" alwaysNotify="true" />
     </interface>
     <script type="text/brightscript" uri="AuthenticationRestoreTask.bs" />

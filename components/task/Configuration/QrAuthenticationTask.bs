@@ -37,10 +37,27 @@ sub execute()
         now = CreateObject("roDateTime").AsSeconds()
         if expiresAt > 0 and now >= expiresAt
             m.top.statusText = "Activation code expired. Generating a new code..."
-            m.top.requestState = "EXPIRED"
-            return
+            m.top.requestState = "REFRESHING"
+            challenge = requestQrChallenge(service, visitorId, m.top.qrSettings)
+            if not challenge.ok
+                m.top.statusText = challenge.message
+                m.top.requestState = "ERROR"
+                return
+            end if
+            applyQrChallenge(challenge)
+            provider = challenge.provider
+            code = challenge.code
+            intervalMs = challenge.intervalMs
+            expiresAt = challenge.expiresAt
+            pollFailures = 0
+            continue while
         end if
-        Sleep(intervalMs)
+        waitMs = intervalMs
+        if expiresAt > 0
+            remainingMs = (expiresAt - now) * 1000
+            if remainingMs > 0 and remainingMs < waitMs then waitMs = remainingMs
+        end if
+        Sleep(waitMs)
         if m.top.state = "stop" then return
         if expiresAt > 0 and CreateObject("roDateTime").AsSeconds() >= expiresAt then continue while
         check = service.checkQrCode(code, visitorId)
@@ -129,7 +146,6 @@ function requestQrChallenge(service as object, visitorId as string, settings as 
     provider = service.getProvider()
     code = extractQrCode(result.data, provider)
     if code = "" then return { ok: false, message: "The activation code response was invalid." }
-    print "Generated QR challenge: " ; { ok: true, provider: provider, code: code, imageUri: resolveQrImageUri(result.data, settings), intervalMs: extractPollInterval(result.data), expiresAt: extractExpiresAt(result.data, settings) }
     return {
         ok: true
         provider: provider

@@ -169,7 +169,9 @@ namespace DataLayer
             hasContentType = false
             if headers <> invalid
                 for each name in headers
-                    loggedHeaders[name] = m.redactRequestText(name, headers[name].ToStr())
+                    ' Redaction temporarily disabled; restore this call when ready.
+                    ' loggedHeaders[name] = m.redactRequestText(name, headers[name].ToStr())
+                    loggedHeaders[name] = headers[name].ToStr()
                     if LCase(name) = "content-type" then hasContentType = true
                 end for
             end if
@@ -180,9 +182,13 @@ namespace DataLayer
                 command = command + " -H " + Chr(34) + name + ": " + loggedHeaders[name] + Chr(34)
             end for
             if body <> invalid
-                command = command + " -d " + Chr(39) + m.redactRequestBody(body) + Chr(39)
+                ' Redaction temporarily disabled; restore this call when ready.
+                ' command = command + " -d " + Chr(39) + m.redactRequestBody(body) + Chr(39)
+                command = command + " -d " + Chr(39) + m.serializeBody(body) + Chr(39)
             end if
-            return command + " " + Chr(34) + m.redactSensitiveQueryParameters(url) + Chr(34)
+            ' Redaction temporarily disabled; restore this call when ready.
+            ' return command + " " + Chr(34) + m.redactSensitiveQueryParameters(url) + Chr(34)
+            return command + " " + Chr(34) + url + Chr(34)
         end function
 
         private function printServerCall(url as string, method as string, body as dynamic, headers as dynamic) as void

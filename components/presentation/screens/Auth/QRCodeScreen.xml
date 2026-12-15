@@ -17,51 +17,51 @@
         <function name="setInitialFocus" />
     </interface>
     <children>
-        <Rectangle width="1920" height="1080" color="0x0B0E14FF" />
+        <Rectangle id="screenBackground" width="1920" height="1080" />
 
         <!-- Header (plain Label so the font/size is controlled in applyFonts) -->
-        <Label id="heading" translation="[100, 80]" width="1100" height="80" vertAlign="center" color="0xFFFFFFFF" />
+        <Label id="heading" translation="[100, 80]" width="1100" height="80" vertAlign="center" />
         <Poster id="appLogo" translation="[1500, 82]" width="320" height="80" loadWidth="320" loadHeight="80" loadDisplayMode="scaleToFit" uri="pkg:/assets/images/app_icon.png" />
 
         <!-- Left column: x 100..784 -->
-        <Label id="scanTitle" translation="[100, 226]" width="684" height="54" text="Scan to Sign In" color="0xFFFFFFFF" vertAlign="center" />
-        <Label id="scanDescription" translation="[100, 289]" width="684" height="36" color="0xFFFFFF99" vertAlign="center" />
+        <Label id="scanTitle" translation="[100, 226]" width="684" height="54" text="Scan to Sign In" vertAlign="center" />
+        <Label id="scanDescription" translation="[100, 289]" width="684" height="36" vertAlign="center" />
 
         <!-- QR: white rounded backing, then the image (both rounded via Effect) -->
-<Rectangle id="qrFrame" translation="[202, 424]" width="480" height="480" color="0xFFFFFFFF" visible="false" />
+<Rectangle id="qrFrame" translation="[202, 424]" width="480" height="480" visible="false" />
 <Poster id="qrImage" translation="[202, 424]" width="480" height="480" loadWidth="480" loadHeight="480" loadDisplayMode="scaleToFit" visible="false" />
- <Label id="qrUnavailable" translation="[100, 424]" width="684" height="480" color="0xFFFFFF99" horizAlign="center" vertAlign="center" wrap="true" />
+ <Label id="qrUnavailable" translation="[100, 424]" width="684" height="480" horizAlign="center" vertAlign="center" wrap="true" />
 
         <!-- Divider + OR -->
-        <Rectangle translation="[914, 226]" width="1" height="330" color="0x2A2F3AFF" />
-        <Label translation="[884, 582]" width="60" height="42" text="OR" color="0xFFFFFF99" horizAlign="center" vertAlign="center" />
-        <Rectangle translation="[914, 650]" width="1" height="330" color="0x2A2F3AFF" />
+        <Rectangle id="dividerTop" translation="[914, 226]" width="1" height="330" />
+        <Label id="orLabel" translation="[884, 582]" width="60" height="42" text="OR" horizAlign="center" vertAlign="center" />
+        <Rectangle id="dividerBottom" translation="[914, 650]" width="1" height="330" />
 
         <!-- Right column: x 1044..1820 -->
-        <Label id="instructionsTitle" translation="[1044, 226]" width="776" height="54" color="0xFFFFFFFF" vertAlign="center" />
-        <Label id="instructionsDescription" translation="[1044, 289]" width="776" height="36" color="0xFFFFFF99" vertAlign="center" />
+        <Label id="instructionsTitle" translation="[1044, 226]" width="776" height="54" vertAlign="center" />
+        <Label id="instructionsDescription" translation="[1044, 289]" width="776" height="36" vertAlign="center" />
 
         <!-- Step 1 -->
-<Rectangle id="stepCircle1" translation="[1044, 371]" width="60" height="60" color="0xFFFFFF14" />
-        <Label id="stepNum1" translation="[1044, 371]" width="60" height="60" text="1" color="0xFFFFFFFF" horizAlign="center" vertAlign="center" />
+<Rectangle id="stepCircle1" translation="[1044, 371]" width="60" height="60" />
+        <Label id="stepNum1" translation="[1044, 371]" width="60" height="60" text="1" horizAlign="center" vertAlign="center" />
         <MultiStyleLabel id="activateStep" translation="[1135, 371]" width="685" height="138" wrap="true" lineSpacing="8" />
 
         <!-- Step 2 -->
-<Rectangle id="stepCircle2" translation="[1044, 551]" width="60" height="60" color="0xFFFFFF14" />
-        <Label id="stepNum2" translation="[1044, 551]" width="60" height="60" text="2" color="0xFFFFFFFF" horizAlign="center" vertAlign="center" />
-        <Label id="enterCodeStep" translation="[1135, 550]" width="685" height="92" color="0xFFFFFF99" wrap="true" lineSpacing="8" />
+<Rectangle id="stepCircle2" translation="[1044, 551]" width="60" height="60" />
+        <Label id="stepNum2" translation="[1044, 551]" width="60" height="60" text="2" horizAlign="center" vertAlign="center" />
+        <Label id="enterCodeStep" translation="[1135, 550]" width="685" height="92" wrap="true" lineSpacing="8" />
 
         <!-- Code: one Label per character so we get Figma's 12px letter spacing -->
         <LayoutGroup id="codeRow" translation="[1135, 707]" layoutDirection="horiz" horizAlignment="left" vertAlignment="center" itemSpacings="[12]" />
 
         <!-- Expiry chip -->
-<Rectangle id="expiryChip" translation="[1520, 678]" width="300" height="58" color="0xFFFFFF14" visible="false" />        <MultiStyleLabel id="expiryLabel" translation="[1520, 678]" width="300" height="58" horizAlign="center" vertAlign="center" />
+<Rectangle id="expiryChip" translation="[1520, 678]" width="300" height="58" visible="false" />        <MultiStyleLabel id="expiryLabel" translation="[1520, 678]" width="300" height="58" horizAlign="center" vertAlign="center" />
 
-        <!-- <Label id="status" translation="[984, 652]" width="760" height="76" text="Generating activation code..." color="0xAEB3BDFF" font="font:SmallSystemFont" wrap="true" /> -->
+        <!-- <Label id="status" translation="[984, 652]" width="760" height="76" text="Generating activation code..." font="font:SmallSystemFont" wrap="true" /> -->
         <!-- <AppButton id="retryButton" translation="[1160, 738]" width="370" height="64" text="Retry" variant="secondary" visible="false" /> -->
        
         <!-- Actions -->
-        <Label id="actionsTitle" translation="[1044, 834]" width="776" height="54" color="0xFFFFFFFF" vertAlign="center" />
+        <Label id="actionsTitle" translation="[1044, 834]" width="776" height="54" vertAlign="center" />
         <AppButton id="signInButton" translation="[1044, 908]" width="373" height="72" text="Sign in with mob no." variant="primary" />
         <AppButton id="guestButton" translation="[1447, 908]" width="373" height="72" text="Continue as guest" variant="secondary" />
 

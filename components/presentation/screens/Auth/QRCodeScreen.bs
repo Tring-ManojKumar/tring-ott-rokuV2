@@ -43,10 +43,68 @@ sub init()
     m.top.observeField("frameworkResumed", "onFrameworkResumed")
 
     m.codeRow = m.top.findNode("codeRow")
+    m.heading = m.top.findNode("heading")
+    m.scanTitle = m.top.findNode("scanTitle")
+    m.scanDescription = m.top.findNode("scanDescription")
+    m.activateStep = m.top.findNode("activateStep")
+    m.enterCodeStep = m.top.findNode("enterCodeStep")
+    m.instructionsTitle = m.top.findNode("instructionsTitle")
+    m.instructionsDescription = m.top.findNode("instructionsDescription")
+    m.actionsTitle = m.top.findNode("actionsTitle")
+    applyTheme()
     applyFonts()
     applyShapeEffects()
     renderCopy()
     m.top.isReady = true
+end sub
+
+' Theme values are optional. Keep the QR screen's current design as the fallback.
+sub applyTheme()
+    theme = GetTheme()
+    colors = {}
+    if theme <> invalid and theme.colors <> invalid then colors = theme.colors
+
+    mappings = [
+        { id: "screenBackground", key: "background", fallback: "0x0B0E14FF" }
+        { id: "heading", key: "textPrimary", fallback: "0xFFFFFFFF" }
+        { id: "scanTitle", key: "textPrimary", fallback: "0xFFFFFFFF" }
+        { id: "instructionsTitle", key: "textPrimary", fallback: "0xFFFFFFFF" }
+        { id: "actionsTitle", key: "textPrimary", fallback: "0xFFFFFFFF" }
+        { id: "scanDescription", key: "textSecondary", fallback: "0xFFFFFF99" }
+        { id: "instructionsDescription", key: "textSecondary", fallback: "0xFFFFFF99" }
+        { id: "enterCodeStep", key: "textSecondary", fallback: "0xFFFFFF99" }
+        { id: "qrUnavailable", key: "textSecondary", fallback: "0xFFFFFF99" }
+        { id: "stepNum1", key: "textPrimary", fallback: "0xFFFFFFFF" }
+        { id: "stepNum2", key: "textPrimary", fallback: "0xFFFFFFFF" }
+        { id: "orLabel", key: "textSecondary", fallback: "0xFFFFFF99" }
+        { id: "dividerTop", key: "surface", fallback: "0x2A2F3AFF" }
+        { id: "dividerBottom", key: "surface", fallback: "0x2A2F3AFF" }
+        { id: "stepCircle1", key: "textPrimary", fallback: "0xFFFFFF14", alpha: true }
+        { id: "stepCircle2", key: "textPrimary", fallback: "0xFFFFFF14", alpha: true }
+        { id: "expiryChip", key: "textPrimary", fallback: "0xFFFFFF14", alpha: true }
+    ]
+    for each mapping in mappings
+        setNodeColor(mapping.id, colors[mapping.key], mapping.fallback, mapping.alpha = true)
+    end for
+    setNodeColor("qrFrame", invalid, "0xFFFFFFFF")
+
+    m.themeColors = colors
+end sub
+
+sub setNodeColor(id as string, value as dynamic, fallback as string, useAlpha = false as boolean)
+    node = m.top.findNode(id)
+    if node = invalid then return
+    color = fallback
+    if value <> invalid
+        if useAlpha and (LCase(type(value)) = "string" or LCase(type(value)) = "rostring")
+            raw = value.ToStr()
+            if Left(raw, 1) = "#" then raw = Mid(raw, 2)
+            if Len(raw) = 6 then color = "0x" + raw + "14"
+        else
+            color = ThemeColor(value)
+        end if
+    end if
+    node.color = color
 end sub
 
 sub onNavigationParamsChanged(event as object)
@@ -54,10 +112,21 @@ sub onNavigationParamsChanged(event as object)
 end sub
 
 sub applyFonts()
+    theme = GetTheme()
+    typography = invalid
+    if theme <> invalid then typography = theme.typography
     semi = "pkg:/assets/fonts/Urbanist-SemiBold.ttf"
     medium = "pkg:/assets/fonts/Urbanist-Medium.ttf"
-    white = "#FFFFFFFF"
-    grey = "#FFFFFF99"
+    if typography <> invalid and typography.fonts <> invalid
+        if typography.fonts.semibold <> invalid then semi = typography.fonts.semibold
+        if typography.fonts.medium <> invalid then medium = typography.fonts.medium
+    end if
+    primary = "#FFFFFFFF"
+    secondary = "#FFFFFF99"
+    if m.themeColors <> invalid
+        if m.themeColors.textPrimary <> invalid then primary = m.themeColors.textPrimary
+        if m.themeColors.textSecondary <> invalid then secondary = m.themeColors.textSecondary
+    end if
 
     setFont("heading", semi, 52)
     setFont("scanTitle", semi, 36)
@@ -71,21 +140,18 @@ sub applyFonts()
     setFont("qrUnavailable", medium, 32)
 
     m.top.findNode("activateStep").drawingStyles = {
-        "default": { "fontUri": medium, "fontSize": 32, "color": grey },
-        "link": { "fontUri": medium, "fontSize": 32, "color": white }
+        "default": { "fontUri": medium, "fontSize": 32, "color": secondary },
+        "link": { "fontUri": medium, "fontSize": 32, "color": primary }
     }
     m.expiryLabel.drawingStyles = {
-        "default": { "fontUri": medium, "fontSize": 24, "color": white },
-        "dim": { "fontUri": medium, "fontSize": 24, "color": grey }
+        "default": { "fontUri": medium, "fontSize": 24, "color": primary },
+        "dim": { "fontUri": medium, "fontSize": 24, "color": secondary }
     }
     m.codeFont = makeFont(semi, 64)
 end sub
 
 function makeFont(uri as string, size as integer) as object
-    f = CreateObject("roSGNode", "Font")
-    f.uri = uri
-    f.size = size
-    return f
+    return CreateThemeFont(uri, size)
 end function
 
 sub setFont(id as string, uri as string, size as integer)
@@ -99,7 +165,7 @@ sub setCode(code as dynamic)
     for i = 1 to Len(code)
         ch = CreateObject("roSGNode", "Label")
         ch.font = m.codeFont
-        ch.color = "0xFFFFFFFF"
+        ch.color = ThemeColor(m.themeColors.textPrimary)
         ch.text = Mid(code, i, 1)
         m.codeRow.appendChild(ch)
     end for
@@ -136,14 +202,14 @@ sub renderCopy()
     end if
     strings = GetGlobalAA()
     section = "QRCODE_SCREEN"
-    m.top.findNode("heading").text = RokuCore.GetLocalizedString(strings, [section, "TITLE"], "Sign In Via QR / 6-Digit Code")
-    m.top.findNode("scanTitle").text = RokuCore.GetLocalizedString(strings, [section, "SCAN_TITLE"], "Scan to Sign In")
-    m.top.findNode("scanDescription").text = RokuCore.GetLocalizedString(strings, [section, "SCAN_DESCRIPTION"], "For quick sign-in, scan below QR using your mobile device")
-    m.top.findNode("activateStep").text = RokuCore.GetLocalizedString(strings, [section, "ACTIVATE_STEP"], "Open the Tringplay app >> Settings >> Activate TV or visit <link>tringplay.com/activate</link> on your browser.")
-    m.top.findNode("enterCodeStep").text = RokuCore.GetLocalizedString(strings, [section, "ENTER_CODE_STEP"], "Enter the 6-digit code shown below to activate your TV")
-    m.top.findNode("instructionsTitle").text = RokuCore.GetLocalizedString(strings, [section, "INSTRUCTIONS_TITLE"], "Sign In from Mobile App or Browser")
-    m.top.findNode("instructionsDescription").text = RokuCore.GetLocalizedString(strings, [section, "INSTRUCTIONS_DESCRIPTION"], "Use your mobile app or browser to quickly sign in to your TV.")
-    m.top.findNode("actionsTitle").text = RokuCore.GetLocalizedString(strings, [section, "ACTIONS_TITLE"], "Not able to sign in?")
+    m.heading.text = RokuCore.GetLocalizedString(strings, [section, "TITLE"], "Sign In Via QR / 6-Digit Code")
+    m.scanTitle.text = RokuCore.GetLocalizedString(strings, [section, "SCAN_TITLE"], "Scan to Sign In")
+    m.scanDescription.text = RokuCore.GetLocalizedString(strings, [section, "SCAN_DESCRIPTION"], "For quick sign-in, scan below QR using your mobile device")
+    m.activateStep.text = RokuCore.GetLocalizedString(strings, [section, "ACTIVATE_STEP"], "Open the Tringplay app >> Settings >> Activate TV or visit <link>tringplay.com/activate</link> on your browser.")
+    m.enterCodeStep.text = RokuCore.GetLocalizedString(strings, [section, "ENTER_CODE_STEP"], "Enter the 6-digit code shown below to activate your TV")
+    m.instructionsTitle.text = RokuCore.GetLocalizedString(strings, [section, "INSTRUCTIONS_TITLE"], "Sign In from Mobile App or Browser")
+    m.instructionsDescription.text = RokuCore.GetLocalizedString(strings, [section, "INSTRUCTIONS_DESCRIPTION"], "Use your mobile app or browser to quickly sign in to your TV.")
+    m.actionsTitle.text = RokuCore.GetLocalizedString(strings, [section, "ACTIONS_TITLE"], "Not able to sign in?")
     m.signInButton.text = RokuCore.GetLocalizedString(strings, [section, "BUTTON", "SIGN_IN"], "Sign in with mob no.")
     m.guestButton.text = RokuCore.GetLocalizedString(strings, [section, "BUTTON", "GUEST"], "Continue as Guest")
     ' m.retryButton.text = RokuCore.GetLocalizedString(strings, ["QRCODE_SCREEN", "BUTTON", "RETRY"], "Retry")
@@ -169,7 +235,7 @@ end sub
 
 sub onQrTaskStateChanged(event as object)
     state = event.getData()
-    if m.qrTaskPending and not m.screenSuspended and (state = "stop" or state = "init")
+    if m.qrTaskPending and not m.screenSuspended and (state = "stop" or state = "init" or state = "done")
         restartQrTask()
     else if state = "done"
         m.qrTaskStarted = false
@@ -211,7 +277,7 @@ sub onFrameworkResumed(event as object)
     if not event.getData() then return
     m.screenSuspended = false
     if m.qrTaskPending
-        if m.qrTask.state = "stop" or m.qrTask.state = "init"
+        if m.qrTask.state = "stop" or m.qrTask.state = "init" or m.qrTask.state = "done"
             restartQrTask()
         end if
     else if m.allowQr and not m.qrTaskStarted
@@ -342,9 +408,6 @@ end sub
 sub onExpiryTimer(event as object)
     expiresAt = m.qrTask.expiresAt
     updateExpiryLabel(expiresAt)
-    if expiresAt > 0 and expiresAt <= CreateObject("roDateTime").AsSeconds() and m.qrTask.requestState = "WAITING"
-        requestQrTaskRefresh()
-    end if
 end sub
 
 sub updateExpiryLabel(expiresAt as dynamic)
@@ -380,7 +443,6 @@ sub onQrState(event as object)
             m.qrUnavailable.text = "QR images are disabled for this market. Enter the activation code to continue."
         end if
     else if state = "REFRESHING" or state = "LOADING"
-        if state = "REFRESHING" then clearQrPresentation()
         ' m.retryButton.visible = false
     else if state = "ERROR" or state = "EXPIRED"
         m.expiryTimer.control = "STOP"

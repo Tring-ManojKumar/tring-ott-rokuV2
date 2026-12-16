@@ -1,137 +1,589 @@
 import "pkg:/source/navigation/AppRoutes.bs"
 import "pkg:/source/navigation/NavigationEvents.bs"
+import "pkg:/source/rokuCore/GlobalConfigurationManager.bs"
 import "pkg:/source/rokuCore/LocalizationProvider.bs"
+import "pkg:/data/repositories/StartupStateRepositoryImpl.bs"
 
 sub init()
-    m.emailBox = m.top.findNode("emailBox")
-    m.passwordBox = m.top.findNode("passwordBox")
+    displaySize = CreateObject("roDeviceInfo").GetDisplaySize()
+    if displaySize <> invalid and displaySize.w <= 1280 and displaySize.h <= 720 then m.top.scale = [0.6667, 0.6667]
+
     m.pageTitle = m.top.findNode("pageTitle")
-    m.pageDescription = m.top.findNode("pageDescription")
-    m.emailLabel = m.top.findNode("emailLabel")
-    m.passwordLabel = m.top.findNode("passwordLabel")
-    m.signInButton = m.top.findNode("signInButton")
-    m.linkDeviceButton = m.top.findNode("linkDeviceButton")
+    m.keypadPanel = m.top.findNode("keypadPanel")
+    m.keypad = m.top.findNode("keypad")
+    m.rightTitle = m.top.findNode("rightTitle")
+    m.editButton = m.top.findNode("editButton")
+    m.phoneInput = m.top.findNode("phoneInput")
+    m.phoneBg = m.top.findNode("phoneBg")
+    m.countryCodeLabel = m.top.findNode("countryCode")
+    m.phoneText = m.top.findNode("phoneText")
+    m.otpRow = m.top.findNode("otpRow")
+    m.consent = m.top.findNode("consent")
+    m.primaryButton = m.top.findNode("primaryButton")
     m.status = m.top.findNode("status")
-    m.loginTask = m.top.findNode("loginTask")
-    m.allowQr = false
-    m.allowGuest = false
+    m.bottomTitle = m.top.findNode("bottomTitle")
+    m.backToQrButton = m.top.findNode("backToQrButton")
+    m.guestButton = m.top.findNode("guestButton")
+
+    ' State
+    m.mode = "mobile" ' "mobile" -> "otp"
+    m.countryCode = "+91"
+    m.mobileLength = 10
+    m.otpLength = 4
+    m.mobile = ""
+    m.otp = ""
+    m.allowQr = true
+    m.allowGuest = true
+    m.allowBack = true
     m.qrSettings = {}
-    strings = GetGlobalAA()
-    m.pageTitle.text = RokuCore.GetLocalizedString(strings, ["SIGN_IN_SCREEN", "TITLE"], "Please Sign In")
-    m.pageDescription.text = RokuCore.GetLocalizedString(strings, ["SIGN_IN_SCREEN", "DESCRIPTION", "EMAIL_INPUT"], "Use the keyboard to enter email")
-    m.emailLabel.text = RokuCore.GetLocalizedString(strings, ["SIGN_IN_SCREEN", "KEYBOARD_HINT_TEXTS", "EMAIL_HINT"], "Email")
-    m.passwordLabel.text = RokuCore.GetLocalizedString(strings, ["SIGN_IN_SCREEN", "KEYBOARD_HINT_TEXTS", "PASSWORD_HINT"], "Password")
-    m.emailBox.hintText = m.emailLabel.text
-    m.passwordBox.hintText = m.passwordLabel.text
-    m.signInButton.text = RokuCore.GetLocalizedString(strings, ["SIGN_IN_SCREEN", "BUTTONS", "NEXT_BUTTON"], "Continue")
-    m.linkDeviceButton.text = RokuCore.GetLocalizedString(strings, ["SIGN_IN_SCREEN", "BUTTONS", "CANCEL_BUTTON"], "Link your device")
-    m.signInButton.observeField("activated", "onSignIn")
-    m.linkDeviceButton.observeField("activated", "onLinkDevice")
-    m.loginTask.observeField("requestState", "onLoginState")
+    m.keyIndex = 10 ' start on "0", like the Figma
+    m.keypadActive = false
+    m.bottomButtons = []
+    m.keyCells = []
+    m.otpCells = []
+    m.sendOtpTask = invalid
+    m.verifyOtpTask = invalid
+
+    applyTheme()
+    applyFonts()
+    buildKeypad()
+    buildOtpBoxes()
+    applyShapeEffects()
+    renderCopy()
+    refreshView()
+
+    m.editButton.observeField("activated", "onEdit")
+    m.primaryButton.observeField("activated", "onPrimary")
+    m.backToQrButton.observeField("activated", "onBackToQr")
+    m.guestButton.observeField("activated", "onGuest")
+
+    m.top.isReady = true
+end sub
+
+' ---------------------------------------------------------------------------
+' Theme / fonts (same approach as QRCodeScreen: theme first, Figma fallback)
+' ---------------------------------------------------------------------------
+function colorOf(key as string, fallback as dynamic) as dynamic
+    if m.themeColors <> invalid and m.themeColors[key] <> invalid then return ThemeColor(m.themeColors[key])
+    return fallback
+end function
+
+sub setColor(id as string, color as dynamic)
+    node = m.top.findNode(id)
+    if node <> invalid then node.color = color
+end sub
+
+sub applyTheme()
+    theme = GetTheme()
+    colors = {}
+    if theme <> invalid and theme.colors <> invalid then colors = theme.colors
+    m.themeColors = colors
+
+    m.cPrimary = colorOf("textPrimary", "0xFFFFFFFF")
+    m.cSecondary = colorOf("textSecondary", "0xFFFFFF99")
+    ' Brand/accent pink (focused key). Change the "primary" key if your theme names it differently.
+    m.cAccent = colorOf("primary", "0xFF0055FF")
+    m.cError = colorOf("error", "0xFF6B6BFF")
+
+    setColor("screenBackground", colorOf("background", "0x0B0E14FF"))
+    setColor("pageTitle", m.cPrimary)
+    setColor("rightTitle", m.cPrimary)
+    setColor("bottomTitle", m.cPrimary)
+    setColor("countryCode", m.cSecondary)
+    setColor("phoneText", m.cPrimary)
+    setColor("status", m.cError)
+    setColor("divider", colorOf("surface", "0x2A2F3AFF"))
+    setColor("phoneDivider", "0xFFFFFF26")
+    setColor("keypadPanel", "0xFFFFFF0D") ' white 5%
+    setColor("phoneBg", "0xFFFFFF14") ' white 8%
+end sub
+
+sub applyFonts()
+    theme = GetTheme()
+    typography = invalid
+    if theme <> invalid then typography = theme.typography
+    semi = "pkg:/assets/fonts/Urbanist-SemiBold.ttf"
+    medium = "pkg:/assets/fonts/Urbanist-Medium.ttf"
+    if typography <> invalid and typography.fonts <> invalid
+        if typography.fonts.semibold <> invalid then semi = typography.fonts.semibold
+        if typography.fonts.medium <> invalid then medium = typography.fonts.medium
+    end if
+
+    m.fontKey = CreateThemeFont(medium, 32)
+    m.fontKeySmall = CreateThemeFont(medium, 20)
+    m.fontOtp = CreateThemeFont(medium, 32)
+
+    setFont("pageTitle", semi, 52)
+    setFont("rightTitle", semi, 36)
+    setFont("bottomTitle", semi, 32)
+    setFont("countryCode", medium, 32)
+    setFont("phoneText", medium, 32)
+    setFont("status", medium, 24)
+
+    m.consent.drawingStyles = {
+        "default": { "fontUri": medium, "fontSize": 24, "color": m.cSecondary },
+        "link": { "fontUri": medium, "fontSize": 24, "color": m.cPrimary }
+    }
+end sub
+
+sub setFont(id as string, uri as string, size as integer)
+    node = m.top.findNode(id)
+    if node <> invalid then node.font = CreateThemeFont(uri, size)
+end sub
+
+sub applyShapeEffects()
+    applyVisualNodeEffect(m.keypadPanel, 20, 0, 0, invalid, invalid, "none", 0)
+    applyVisualNodeEffect(m.phoneBg, 20, 0, 0, invalid, invalid, "none", 0)
+end sub
+
+' ---------------------------------------------------------------------------
+' Copy (localized, with Figma text as fallback)
+' ---------------------------------------------------------------------------
+sub renderCopy()
+    globalNode = GetGlobalAA()
+    if globalNode <> invalid
+        languageCode = globalNode.localeCode
+        if languageCode = invalid or languageCode.ToStr().Trim() = ""
+            RokuCore.initializeLocalization(globalNode)
+        else
+            RokuCore.applyLocalization(globalNode, languageCode.ToStr())
+        end if
+    end if
+    s = GetGlobalAA()
+    section = "SIGN_IN_SCREEN"
+    m.pageTitle.text = RokuCore.GetLocalizedString(s, [section, "TITLE"], "Sign In With Mobile Number")
+    m.titleMobile = RokuCore.GetLocalizedString(s, [section, "MOBILE_TITLE"], "Enter Mobile Number")
+    m.titleOtp = RokuCore.GetLocalizedString(s, [section, "OTP_TITLE"], "Enter OTP sent to")
+    m.mobileHint = RokuCore.GetLocalizedString(s, [section, "MOBILE_HINT"], "Enter mobile number")
+    m.consent.text = RokuCore.GetLocalizedString(s, [section, "CONSENT"], "By proceeding you confirm that you are of 18 years or above and accept the <link>Terms of Use</link> & <link>Privacy Policy</link>.")
+    m.textGetOtp = RokuCore.GetLocalizedString(s, [section, "BUTTON", "GET_OTP"], "Get OTP")
+    m.textSubmitOtp = RokuCore.GetLocalizedString(s, [section, "BUTTON", "SUBMIT_OTP"], "Submit OTP")
+    m.editButton.text = RokuCore.GetLocalizedString(s, [section, "BUTTON", "EDIT"], "Edit")
+    m.bottomTitle.text = RokuCore.GetLocalizedString(s, [section, "BACK_TO_QR_TITLE"], "Want to go back with QR?")
+    m.backToQrButton.text = RokuCore.GetLocalizedString(s, [section, "BUTTON", "BACK_TO_QR"], "Back to QR page")
+    m.guestButton.text = RokuCore.GetLocalizedString(s, [section, "BUTTON", "GUEST"], "Continue as guest")
+    m.errMobile = RokuCore.GetLocalizedString(s, [section, "ERROR", "MOBILE"], "Enter a valid mobile number.")
+    m.errOtp = RokuCore.GetLocalizedString(s, [section, "ERROR", "OTP"], "Enter the complete OTP.")
+    m.countryCodeLabel.text = m.countryCode
+end sub
+
+' ---------------------------------------------------------------------------
+' Keypad (3 x 4). Focused key = accent fill, like the "0" in Figma.
+' ---------------------------------------------------------------------------
+sub buildKeypad()
+    values = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "CLEAR", "0", "BACK"]
+    m.keyCells = []
+    for i = 0 to values.Count() - 1
+        value = values[i]
+        cell = m.keypad.createChild("Group")
+        cell.translation = [(i mod 3) * 132, Int(i / 3) * 109]
+
+        bg = cell.createChild("Rectangle")
+        bg.width = 132
+        bg.height = 75
+        bg.color = "0x00000000"
+        applyVisualNodeEffect(bg, 16, 0, 0, invalid, invalid, "none", 0)
+
+        if value = "CLEAR"
+            pill = cell.createChild("Rectangle")
+            pill.translation = [22, 16]
+            pill.width = 88
+            pill.height = 44
+            pill.color = "0xFFFFFF26"
+            applyVisualNodeEffect(pill, 10, 0, 0, invalid, invalid, "none", 0)
+            label = cell.createChild("Label")
+            label.translation = [22, 16]
+            label.width = 88
+            label.height = 44
+            label.horizAlign = "center"
+            label.vertAlign = "center"
+            label.font = m.fontKeySmall
+            label.color = m.cPrimary
+            label.text = "Clear"
+        else if value = "BACK"
+            pill = cell.createChild("Rectangle")
+            pill.translation = [22, 16]
+            pill.width = 88
+            pill.height = 44
+            pill.color = "0xFFFFFFE6"
+            applyVisualNodeEffect(pill, 10, 0, 0, invalid, invalid, "none", 0)
+            icon = cell.createChild("Poster")
+            icon.translation = [43, 26]
+            icon.width = 46
+            icon.height = 24
+            icon.loadDisplayMode = "scaleToFit"
+            icon.uri = "pkg:/assets/images/icon_backspace.png" ' supply this asset (dark glyph)
+        else
+            label = cell.createChild("Label")
+            label.width = 132
+            label.height = 75
+            label.horizAlign = "center"
+            label.vertAlign = "center"
+            label.font = m.fontKey
+            label.color = m.cPrimary
+            label.text = value
+        end if
+        m.keyCells.Push({ value: value, bg: bg })
+    end for
+end sub
+
+sub setKeypadActive(active as boolean)
+    m.keypadActive = active
+    for i = 0 to m.keyCells.Count() - 1
+        if active and i = m.keyIndex
+            m.keyCells[i].bg.color = m.cAccent
+        else
+            m.keyCells[i].bg.color = "0x00000000"
+        end if
+    end for
+end sub
+
+sub focusKeypad()
+    m.top.setFocus(true)
+    setKeypadActive(true)
+end sub
+
+sub focusNode(node as object)
+    setKeypadActive(false)
+    node.setFocus(true)
+end sub
+
+sub pressKey(value as string)
+    m.status.text = ""
+    if m.mode = "mobile"
+        entry = m.mobile
+        maxLen = m.mobileLength
+    else
+        entry = m.otp
+        maxLen = m.otpLength
+    end if
+
+    if value = "CLEAR"
+        entry = ""
+    else if value = "BACK"
+        if Len(entry) > 0 then entry = Left(entry, Len(entry) - 1)
+    else if Len(entry) < maxLen
+        entry = entry + value
+    end if
+
+    if m.mode = "mobile"
+        m.mobile = entry
+    else
+        m.otp = entry
+    end if
+    refreshView()
+end sub
+
+' ---------------------------------------------------------------------------
+' OTP boxes
+' ---------------------------------------------------------------------------
+sub buildOtpBoxes()
+    gap = 28
+    boxWidth = Int((860 - gap * (m.otpLength - 1)) / m.otpLength)
+    m.otpCells = []
+    for i = 0 to m.otpLength - 1
+        boxes = m.otpRow.createChild("Group")
+        boxes.translation = [i * (boxWidth + gap), 0]
+        bg = boxes.createChild("Rectangle")
+        bg.width = boxWidth
+        bg.height = 100
+        bg.color = "0xFFFFFF14"
+        applyVisualNodeEffect(bg, 20, 0, 0, invalid, invalid, "none", 0)
+        label = boxes.createChild("Label")
+        label.width = boxWidth
+        label.height = 100
+        label.horizAlign = "center"
+        label.vertAlign = "center"
+        label.font = m.fontOtp
+        label.color = m.cPrimary
+        m.otpCells.Push(label)
+    end for
+end sub
+
+' ---------------------------------------------------------------------------
+' View state
+' ---------------------------------------------------------------------------
+sub refreshView()
+    isMobile = (m.mode = "mobile")
+    m.phoneInput.visible = isMobile
+    m.otpRow.visible = not isMobile
+    m.editButton.visible = not isMobile
+
+    if isMobile
+        m.rightTitle.text = m.titleMobile
+        m.primaryButton.text = m.textGetOtp
+        if m.mobile = ""
+            m.phoneText.text = m.mobileHint
+            m.phoneText.color = m.cSecondary
+        else
+            m.phoneText.text = m.mobile
+            m.phoneText.color = m.cPrimary
+        end if
+        m.primaryButton.enabled = (Len(m.mobile) = m.mobileLength)
+    else
+        m.rightTitle.text = m.titleOtp + " " + m.countryCode + m.mobile
+        m.primaryButton.text = m.textSubmitOtp
+        for i = 0 to m.otpCells.Count() - 1
+            m.otpCells[i].text = Mid(m.otp, i + 1, 1)
+        end for
+        m.primaryButton.enabled = (Len(m.otp) = m.otpLength)
+    end if
+    refreshBottomButtons()
+end sub
+
+sub refreshBottomButtons()
+    m.backToQrButton.visible = m.allowQr
+    m.guestButton.visible = m.allowGuest
+    m.bottomTitle.visible = m.allowQr
+    if m.allowQr
+        m.guestButton.translation = [1406, 908]
+    else
+        m.guestButton.translation = [960, 908]
+    end if
+    m.bottomButtons = []
+    if m.backToQrButton.visible then m.bottomButtons.Push(m.backToQrButton)
+    if m.guestButton.visible then m.bottomButtons.Push(m.guestButton)
 end sub
 
 sub onNavigationParamsChanged(event as object)
     params = event.getData()
-    m.linkDeviceButton.visible = false
     if params <> invalid
         if params.allowQr <> invalid then m.allowQr = params.allowQr = true
         if params.allowGuest <> invalid then m.allowGuest = params.allowGuest = true
+        if params.allowBack <> invalid then m.allowBack = params.allowBack = true
         if params.qrSettings <> invalid then m.qrSettings = params.qrSettings
-        m.linkDeviceButton.visible = m.allowQr
+    end if
+    refreshBottomButtons()
+end sub
+
+' ---------------------------------------------------------------------------
+' Actions
+' ---------------------------------------------------------------------------
+sub onPrimary(event as object)
+    if m.mode = "mobile"
+        if Len(m.mobile) <> m.mobileLength
+            m.status.text = m.errMobile
+            return
+        end if
+        ' requestOtp()
+    else
+        if Len(m.otp) <> m.otpLength
+            m.status.text = m.errOtp
+            return
+        end if
+        ' verifyOtp()
     end if
 end sub
 
-sub onSignIn(event as object)
-    email = m.emailBox.text
-    password = m.passwordBox.text
-    if not isValidEmail(email)
-        m.status.text = RokuCore.GetLocalizedString(GetGlobalAA(), ["SIGN_IN_SCREEN", "VALIDATION_ERROR_MSG", "EMAIL_ERROR"], "Enter a valid email and password.")
+' Tasks are created per request so they can always be re-run.
+' Assumed contract (mirrors CredentialLoginTask): inputs set before control = "RUN",
+' output field requestState = "SUCCESS" | "ERROR", plus errorMessage.
+' sub requestOtp()
+'     m.primaryButton.enabled = false
+'     m.status.text = "Sending OTP..."
+'     task = CreateObject("roSGNode", "SendOtpTask")
+'     task.countryCode = m.countryCode
+'     task.mobileNumber = m.mobile
+'     task.observeField("requestState", "onSendOtpState")
+'     m.sendOtpTask = task
+'     task.control = "RUN"
+' end sub
+
+sub onSendOtpState(event as object)
+    state = event.getData()
+    if state = "SUCCESS"
+        m.status.text = ""
+        m.mode = "otp"
+        m.otp = ""
+        refreshView()
+        focusKeypad()
+    else if state = "ERROR"
+        m.status.text = m.sendOtpTask.errorMessage
+        refreshView()
+    end if
+end sub
+
+' sub verifyOtp()
+'     m.primaryButton.enabled = false
+'     m.status.text = "Verifying..."
+'     task = CreateObject("roSGNode", "VerifyOtpTask")
+'     task.countryCode = m.countryCode
+'     task.mobileNumber = m.mobile
+'     task.otp = m.otp
+'     task.observeField("requestState", "onVerifyOtpState")
+'     m.verifyOtpTask = task
+'     task.control = "RUN"
+' end sub
+
+' sub onVerifyOtpState(event as object)
+'     state = event.getData()
+'     if state = "SUCCESS"
+'         navigate(AppRoutes.HOME, "reset")
+'     else if state = "ERROR"
+'         m.status.text = m.verifyOtpTask.errorMessage
+'         m.otp = ""
+'         refreshView()
+'     end if
+' end sub
+
+sub onEdit(event as object)
+    goToMobile()
+end sub
+
+sub goToMobile()
+    m.mode = "mobile"
+    m.otp = ""
+    m.status.text = ""
+    refreshView()
+    focusKeypad()
+end sub
+
+sub onBackToQr(event as object)
+    navigate(AppRoutes.QR_AUTH, "navigate", { allowQr: m.allowQr, allowGuest: m.allowGuest, allowBack: true, qrSettings: m.qrSettings })
+end sub
+
+sub onGuest(event as object)
+    if not m.allowGuest then return
+    repository = new DataLayer.StartupStateRepositoryImpl()
+    if not RokuCore.setGuestAuthenticationState(GetGlobalAA(), repository)
+        m.status.text = "The previous account could not be cleared from device storage."
         return
     end if
-    if Len(password) <= 7
-        m.status.text = "The password must be at least 8 characters long."
-        return
-    end if
-    m.signInButton.enabled = false
-    m.status.text = "Signing in..."
-    m.loginTask.email = email
-    m.loginTask.password = password
-    m.loginTask.control = "RUN"
+    navigate(AppRoutes.HOME, "reset")
 end sub
 
-sub onLinkDevice(event as object)
-    navigate(AppRoutes.QR_AUTH, { allowQr: m.allowQr, allowGuest: m.allowGuest, allowBack: true, qrSettings: m.qrSettings })
-end sub
-
-sub navigate(route as string, params as object)
+sub navigate(route as string, actionType = "navigate" as string, params = {} as object)
     scene = m.top.getScene()
     if scene <> invalid and scene.hasField("navigationEvent")
         events = new NavigationEvents()
-        scene.navigationEvent = events.navigate(route, params)
+        if actionType = "reset"
+            scene.navigationEvent = events.reset(route)
+        else if actionType = "back"
+            scene.navigationEvent = events.back()
+        else
+            scene.navigationEvent = events.navigate(route, params)
+        end if
     end if
 end sub
 
-function isValidEmail(email as string) as boolean
-    if email = invalid then return false
-    value = email.Trim()
-    regex = CreateObject("roRegex", "^[A-Za-z0-9](?:[A-Za-z0-9.+!%-]{1,64}|)@[A-Za-z0-9][A-Za-z0-9.-]+(?:\\.[A-Za-z]{2,}|\\.[0-9]{1,})$", "i")
-    return regex.IsMatch(value)
+' ---------------------------------------------------------------------------
+' Focus + keys
+' ---------------------------------------------------------------------------
+function setInitialFocus() as boolean
+    refreshBottomButtons()
+    focusKeypad()
+    return true
 end function
 
-sub onLoginState(event as object)
-    state = event.getData()
-    if state = "SUCCESS"
-        scene = m.top.getScene()
-        if scene <> invalid and scene.hasField("navigationEvent")
-            events = new NavigationEvents()
-            scene.navigationEvent = events.reset(AppRoutes.HOME)
-        end if
-    else if state = "ERROR"
-        m.signInButton.enabled = true
-        m.status.text = m.loginTask.errorMessage
-    end if
-end sub
+function currentZone() as string
+    if m.primaryButton.hasFocus() then return "primary"
+    if m.editButton.hasFocus() then return "edit"
+    if m.backToQrButton.hasFocus() then return "bottom"
+    if m.guestButton.hasFocus() then return "bottom"
+    return "keypad"
+end function
 
-function setInitialFocus() as boolean
-    m.emailBox.setFocus(true)
-    return m.emailBox.hasFocus()
+function bottomIndex() as integer
+    for i = 0 to m.bottomButtons.Count() - 1
+        if m.bottomButtons[i].hasFocus() then return i
+    end for
+    return 0
 end function
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
+
     if key = "back"
-        navigateBack()
+        if m.mode = "otp"
+            goToMobile()
+        else if m.allowBack
+            navigate("", "back")
+        end if
         return true
-    else if key = "down"
-        if m.emailBox.hasFocus()
-            m.passwordBox.setFocus(true)
-            return true
-        else if m.passwordBox.hasFocus()
-            m.signInButton.setFocus(true)
-            return true
-        else if m.signInButton.hasFocus() and m.linkDeviceButton.visible
-            m.linkDeviceButton.setFocus(true)
-            return true
-        end if
-    else if key = "up"
-        if m.linkDeviceButton.hasFocus()
-            m.signInButton.setFocus(true)
-            return true
-        else if m.signInButton.hasFocus()
-            m.passwordBox.setFocus(true)
-            return true
-        else if m.passwordBox.hasFocus()
-            m.emailBox.setFocus(true)
-            return true
-        end if
     end if
+
+    zone = currentZone()
+
+    if zone = "keypad"
+        row = Int(m.keyIndex / 3)
+        col = m.keyIndex mod 3
+        if key = "left"
+            if col > 0 then m.keyIndex = m.keyIndex - 1
+        else if key = "right"
+            if col < 2
+                m.keyIndex = m.keyIndex + 1
+            else
+                focusNode(m.primaryButton)
+            end if
+        else if key = "up"
+            if row > 0
+                m.keyIndex = m.keyIndex - 3
+            else if m.editButton.visible
+                focusNode(m.editButton)
+            end if
+        else if key = "down"
+            if row < 3
+                m.keyIndex = m.keyIndex + 3
+            else if m.bottomButtons.Count() > 0
+                focusNode(m.bottomButtons[0])
+            end if
+        else if key = "OK"
+            pressKey(m.keyCells[m.keyIndex].value)
+        else
+            return false
+        end if
+        if m.keypadActive then setKeypadActive(true)
+        return true
+
+    else if zone = "primary"
+        if key = "left"
+            focusKeypad()
+        else if key = "up"
+            if m.editButton.visible then focusNode(m.editButton) else focusKeypad()
+        else if key = "down"
+            if m.bottomButtons.Count() > 0 then focusNode(m.bottomButtons[0])
+        else
+            return false
+        end if
+        return true
+
+    else if zone = "edit"
+        if key = "left"
+            focusKeypad()
+        else if key = "down"
+            focusNode(m.primaryButton)
+        else
+            return false
+        end if
+        return true
+
+    else if zone = "bottom"
+        index = bottomIndex()
+        if key = "left"
+            if index > 0
+                focusNode(m.bottomButtons[index - 1])
+            else
+                focusKeypad()
+            end if
+        else if key = "right"
+            if index < m.bottomButtons.Count() - 1 then focusNode(m.bottomButtons[index + 1])
+        else if key = "up"
+            focusNode(m.primaryButton)
+        else
+            return false
+        end if
+        return true
+    end if
+
     return false
 end function
 
-sub navigateBack()
-    scene = m.top.getScene()
-    if scene <> invalid and scene.hasField("navigationEvent")
-        events = new NavigationEvents()
-        scene.navigationEvent = events.back()
-    end if
+sub onCleanupRequested(event as object)
+    if not event.getData() then return
+    ' if m.sendOtpTask <> invalid then m.sendOtpTask.unobserveField("requestState")
+    ' if m.verifyOtpTask <> invalid then m.verifyOtpTask.unobserveField("requestState")
+    if m.editButton <> invalid then m.editButton.unobserveField("activated")
+    if m.primaryButton <> invalid then m.primaryButton.unobserveField("activated")
+    if m.backToQrButton <> invalid then m.backToQrButton.unobserveField("activated")
+    if m.guestButton <> invalid then m.guestButton.unobserveField("activated")
 end sub

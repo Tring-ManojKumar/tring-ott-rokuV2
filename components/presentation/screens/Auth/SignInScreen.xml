@@ -2,7 +2,7 @@
 <component name="SignInScreen" extends="Group">
     <interface>
         <field id="navigationParams" type="assocarray" onChange="onNavigationParamsChanged" />
-        <field id="isReady" type="boolean" value="true" />
+        <field id="isReady" type="boolean" value="false" />
         <field id="frameworkSupportsInitialFocus" type="boolean" value="true" />
         <field id="frameworkLifecycleEvent" type="string" value="" />
         <field id="frameworkScreenIdentity" type="string" value="" />
@@ -13,23 +13,54 @@
         <field id="frameworkResumed" type="boolean" value="false" alwaysNotify="true" />
         <field id="frameworkExited" type="boolean" value="false" alwaysNotify="true" />
         <field id="frameworkDestroyed" type="boolean" value="false" alwaysNotify="true" />
-        <field id="frameworkCleanupRequested" type="boolean" value="false" alwaysNotify="true" />
+        <field id="frameworkCleanupRequested" type="boolean" value="false" alwaysNotify="true" onChange="onCleanupRequested" />
         <function name="setInitialFocus" />
     </interface>
     <children>
-        <Poster uri="pkg:/assets/images/auth-bg.webp" width="1920" height="1080" loadWidth="1920" loadHeight="1080" loadDisplayMode="scaleToFill" />
-        <Rectangle width="1920" height="1080" color="0x00000080" />
-        <Label id="pageTitle" translation="[140, 90]" width="1000" height="80" text="Please Sign In" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
-        <Poster uri="pkg:/assets/images/app_icon.png" translation="[1500, 70]" width="280" height="90" loadWidth="280" loadHeight="90" loadDisplayMode="scaleToFit" />
-        <Label id="pageDescription" translation="[140, 190]" width="1450" height="60" text="Use the keyboard to enter email and password" color="0xFFFCFCFF" font="font:MediumSystemFont" />
-        <Label id="emailLabel" translation="[320, 280]" width="200" height="42" text="Email" color="0xFFFFFFFF" />
-        <TextEditBox id="emailBox" translation="[320, 322]" width="1280" height="72" hintText="Enter email address" />
-        <Label id="passwordLabel" translation="[320, 418]" width="200" height="42" text="Password" color="0xFFFFFFFF" />
-        <TextEditBox id="passwordBox" translation="[320, 460]" width="1280" height="72" hintText="Enter password" secureMode="true" />
-        <AppButton id="signInButton" translation="[756, 580]" width="408" height="72" text="Continue" variant="primary" />
-        <AppButton id="linkDeviceButton" translation="[756, 680]" width="408" height="72" text="Link your device" variant="secondary" visible="false" />
-        <Label id="status" translation="[320, 790]" width="1280" height="100" wrap="true" color="0xFFFFFFFF" />
-        <CredentialLoginTask id="loginTask" />
+        <Rectangle id="screenBackground" width="1920" height="1080" />
+
+        <!-- Header -->
+        <Label id="pageTitle" translation="[100, 80]" width="1100" height="80" vertAlign="center" />
+        <Poster id="appLogo" translation="[1500, 82]" width="320" height="80" loadWidth="320" loadHeight="80" loadDisplayMode="scaleToFit" uri="pkg:/assets/images/app_icon.png" />
+
+        <!-- Left: keypad panel (460x466, padding 32, gap 34). Keys are built in code. -->
+        <Rectangle id="keypadPanel" translation="[100, 226]" width="460" height="466" />
+        <Group id="keypad" translation="[132, 258]" />
+
+        <!-- Divider -->
+        <Rectangle id="divider" translation="[760, 226]" width="1" height="754" />
+
+        <!-- Right column: x 960..1820 -->
+        <Label id="rightTitle" translation="[960, 226]" width="700" height="54" vertAlign="center" />
+        <AppButton id="editButton" translation="[1677, 226]" width="143" height="56" text="Edit" variant="secondary" visible="false" />
+
+        <!-- Step 1: mobile number input -->
+        <Group id="phoneInput" translation="[960, 312]">
+            <Rectangle id="phoneBg" width="860" height="100" />
+            <Label id="countryCode" translation="[28, 0]" width="70" height="100" vertAlign="center" />
+            <Rectangle id="phoneDivider" translation="[106, 28]" width="1" height="44" />
+            <Label id="phoneText" translation="[132, 0]" width="700" height="100" vertAlign="center" />
+        </Group>
+
+        <!-- Step 2: OTP boxes (built in code) -->
+        <Group id="otpRow" translation="[960, 312]" visible="false" />
+
+        <MultiStyleLabel id="consent" translation="[960, 444]" width="774" height="76" wrap="true" lineSpacing="6" />
+
+        <AppButton id="primaryButton" translation="[960, 552]" width="268" height="72" text="Get OTP" variant="primary" />
+        <Label id="status" translation="[1260, 552]" width="560" height="72" vertAlign="center" wrap="true" />
+
+        <!-- Bottom actions -->
+        <Label id="bottomTitle" translation="[960, 834]" width="860" height="54" vertAlign="center" />
+        <AppButton id="backToQrButton" translation="[960, 908]" width="414" height="72" text="Back to QR page" variant="secondary" />
+        <AppButton id="guestButton" translation="[1406, 908]" width="414" height="72" text="Continue as guest" variant="secondary" />
     </children>
     <script type="text/brightscript" uri="SignInScreen.bs" />
+    <script type="text/brightscript" uri="pkg:/source/rokuCore/theme/ThemeProvider.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/GeneratedTheme.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Theme.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Typography.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Colors.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/Effects.bs" />
+    <script type="text/brightscript" uri="pkg:/utils/theme/components/ButtonTheme.bs" />
 </component>

@@ -19,10 +19,18 @@ namespace DataLayer
             globalNode = m.getGlobalNode()
             repository = m.getSessionRepository()
             session = repository.readUserSession()
-            if session = invalid then return { status: "NO_SESSION", session: invalid }
+            RokuCore.clearRuntimeAuthenticationState(globalNode)
+            if session = invalid
+                return { status: "NO_SESSION", session: invalid }
+            end if
             if m.isExpired(session)
                 session = m.refreshSession(globalNode, repository, session)
-                if session = invalid then return { status: "EXPIRED", session: invalid }
+                if session = invalid
+                    clearedSession = repository.clearUserSession()
+                    RokuCore.clearRuntimeAuthenticationState(globalNode)
+                    if not clearedSession then return { status: "ERROR", session: invalid }
+                    return { status: "EXPIRED", session: invalid }
+                end if
             else
                 RokuCore.SetAuthenticatedState(globalNode, session)
             end if

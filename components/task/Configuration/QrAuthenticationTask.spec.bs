@@ -1,6 +1,16 @@
 import "pkg:/components/task/Configuration/QrAuthenticationTask.bs"
 
 namespace tests.components
+    class FakeQrChallengeService
+        function generateQrCode(visitorId as string) as object
+            return { ok: true, data: { code: "123456" } }
+        end function
+
+        function getProvider() as string
+            return "inplayer"
+        end function
+    end class
+
     @suite("QR authentication response parsing")
     class QrAuthenticationTaskTests extends rooibos.BaseTestSuite
         @describe("KSL QR response fields")
@@ -40,17 +50,111 @@ namespace tests.components
             m.assertEqual(extractQrImage(payload), payload.responseData.qrImageUrl)
         end function
 
+        @describe("KSL activation status")
+        @it("uses the legacy ready and auth credential fields")
+        function parsesKslReadyAuthCredentials()
+            payload = {
+                responseData: {
+                    data: {
+                        ready: true
+                        auth: {
+                            username: "device-user"
+                            answer: "device-answer"
+                        }
+                    }
+                }
+            }
+            m.assertTrue(isQrReady(payload, "custom"))
+            m.assertEqual(extractCustomUsername(payload), "device-user")
+            m.assertEqual(extractCustomAnswer(payload), "device-answer")
+        end function
+
+        @describe("QR polling interval")
+        @it("uses the V1 interval field in milliseconds")
+        function preservesProviderIntervalInMilliseconds()
+            payload = { responseData: { interval: 5000 } }
+            m.assertEqual(extractPollInterval(payload), 5000)
+            payload.responseData.interval = 750
+            m.assertEqual(extractPollInterval(payload), 750)
+        end function
+
+        @it("supports the snake-case polling interval")
+        function convertsSnakeCasePollInterval()
+            payload = { data: { poll_interval: 4 } }
+            m.assertEqual(extractPollInterval(payload), 4000)
+        end function
+
+        @describe("QR expiry")
+        @it("preserves exact epoch seconds and converts milliseconds to seconds")
+        function convertsExpiryTimestamps()
+            m.assertEqual(extractExpiresAt({ expiresAt: 1900000001 }), 1900000001)
+            m.assertEqual(extractExpiresAt({ expiresAt: "1900000001000" }), 1900000001)
+        end function
+
+        @it("uses the provider's relative expiry without losing seconds to float precision")
+        function preservesRelativeExpiry()
+            before = CreateObject("roDateTime").AsSeconds()
+            expiry = extractExpiresAt({ expires_in: 47 }, { qr_refersh_code_time: 60 })
+            after = CreateObject("roDateTime").AsSeconds()
+            m.assertTrue(expiry >= before + 47 and expiry <= after + 47)
+        end function
+
+        @it("treats V1 expiresIn values as milliseconds, including short durations")
+        function convertsV1RelativeExpiry()
+            before = CreateObject("roDateTime").AsSeconds()
+            shortExpiry = extractExpiresAt({ expiresIn: 5000 })
+            nestedExpiry = extractExpiresAt({ responseData: { expiresIn: 60000 } })
+            after = CreateObject("roDateTime").AsSeconds()
+            m.assertTrue(shortExpiry >= before + 5 and shortExpiry <= after + 5)
+            m.assertTrue(nestedExpiry >= before + 60 and nestedExpiry <= after + 60)
+        end function
+
         @describe("Configured QR image fallback")
         @it("uses the configured image only when image display is enabled")
         function usesConfiguredQrImageFallback()
-            globalNode = GetGlobalAA()
-            previousConfig = globalNode.resolvedConfig
             image = "data:image/png;base64,ZmFrZQ=="
-            globalNode.resolvedConfig = { authentication: { qr_settings: { show_qr_image: true, qr_image_url: image } } }
-            m.assertEqual(resolveQrImageUri({}), image)
-            globalNode.resolvedConfig.authentication.qr_settings.show_qr_image = false
-            m.assertEqual(resolveQrImageUri({}), "")
-            globalNode.resolvedConfig = previousConfig
+            settings = { show_qr_image: true, qr_image_url: image }
+            m.assertEqual(resolveQrImageUri({}, settings), image)
+            settings.show_qr_image = false
+            m.assertEqual(resolveQrImageUri({}, settings), "")
+        end function
+
+        @it("prefers the challenge image and does not invent an image for empty settings")
+        function resolvesChallengeImageFirst()
+            settings = { show_qr_image: true, qr_image_url: "data:image/png;base64,ZmFrZQ==" }
+            m.assertEqual(resolveQrImageUri({ qrImageUrl: "https://example.test/qr.png" }, settings), "https://example.test/qr.png")
+            settings.qr_image_url = ""
+            m.assertEqual(resolveQrImageUri({}, settings), "")
+        end function
+
+        @it("uses the configured refresh interval when the response has no expiry")
+        function usesConfiguredRefreshTime()
+            before = CreateObject("roDateTime").AsSeconds()
+            expiry = extractExpiresAt({}, { qr_refersh_code_time: 60 })
+            after = CreateObject("roDateTime").AsSeconds()
+            m.assertTrue(expiry >= before + 60)
+            m.assertTrue(expiry <= after + 60)
+        end function
+
+        @it("uses the configured refresh interval when generating a challenge without expiry")
+        function generatesChallengeWithConfiguredExpiry()
+            before = CreateObject("roDateTime").AsSeconds()
+            challenge = requestQrChallenge(new FakeQrChallengeService(), "device", { qr_refersh_code_time: 300 })
+            after = CreateObject("roDateTime").AsSeconds()
+            m.assertTrue(challenge.ok)
+            m.assertTrue(challenge.expiresAt >= before + 300)
+            m.assertTrue(challenge.expiresAt <= after + 300)
+        end function
+
+        @it("defaults a code-only response to five minutes when no valid refresh interval is configured")
+        function defaultsMissingOrInvalidRefreshTime()
+            before = CreateObject("roDateTime").AsSeconds()
+            challenge = requestQrChallenge(new FakeQrChallengeService(), "device", {})
+            invalidTime = extractExpiresAt({ code: "123456" }, { qr_refersh_code_time: 0 })
+            after = CreateObject("roDateTime").AsSeconds()
+            m.assertTrue(challenge.ok)
+            m.assertTrue(challenge.expiresAt >= before + 300 and challenge.expiresAt <= after + 300)
+            m.assertTrue(invalidTime >= before + 300 and invalidTime <= after + 300)
         end function
     end class
 end namespace

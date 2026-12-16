@@ -1,6 +1,7 @@
 import "pkg:/data/repositories/StartupStateRepositoryImpl.bs"
 import "pkg:/domain/usecases/CompleteOnboardingUseCase.bs"
 import "pkg:/domain/usecases/ResolveOnboardingUseCase.bs"
+import "pkg:/data/api/AuthSessionManager.bs"
 import "pkg:/source/rokuCore/GlobalConfigurationManager.bs"
 
 namespace tests.dataLayer
@@ -126,6 +127,18 @@ namespace tests.dataLayer
             m.assertEqual(persisted.access_token, "new-access")
         end function
 
+        @it("keeps loaded profile and subscription state when refreshing tokens")
+        function tokenRefreshPreservesAccountState()
+            globalNode = {
+                userInfo: { id: "user-1" }
+                subscription: { "offer-1": { status: "active" } }
+            }
+            RokuCore.setRefreshedSession(globalNode, { access_token: "refreshed-access", refresh_token: "refreshed-refresh" })
+            m.assertEqual(globalNode.userInfo.id, "user-1")
+            m.assertEqual(globalNode.subscription["offer-1"].status, "active")
+            m.assertEqual(globalNode.user_access_token, "refreshed-access")
+        end function
+
         @it("normalizes provider token fields including a nested JWP QR token")
         function acceptsProviderTokenShapes()
             source = new FakeStartupRegistryDataSource()
@@ -162,10 +175,12 @@ namespace tests.dataLayer
                 user_access_token: "prior-user"
                 refresh_token: "prior-refresh"
                 customerId: "prior-customer"
+                userInfo: { email: "prior@example.test" }
+                subscription: { "old-offer": { status: "active" } }
                 isUserAuthenticated: true
                 authenticationState: { status: "AUTHENTICATED", isAuthenticated: true, isGuest: false }
             }
-            RokuCore.setGuestAuthenticationState(globalNode, repository)
+            m.assertTrue(RokuCore.setGuestAuthenticationState(globalNode, repository))
             m.assertFalse(source.values.doesExist("user_token"))
             remaining = ParseJson(source.values.series_last_episode)
             m.assertTrue(remaining.doesExist("GUEST"))
@@ -175,7 +190,29 @@ namespace tests.dataLayer
             m.assertEqual(globalNode.refresh_token, "")
             m.assertEqual(globalNode.customerId, "")
             m.assertFalse(globalNode.isUserAuthenticated)
+            m.assertEqual(globalNode.userInfo.id, "GUEST")
+            m.assertEqual(globalNode.subscription.Count(), 0)
             m.assertEqual(RokuCore.getRuntimeAccessToken(globalNode), "")
+        end function
+
+        @it("clears in-memory account data and reports failed guest Registry cleanup")
+        function failedGuestCleanupDoesNotExposePriorAccount()
+            source = new FailingLogoutRegistryDataSource()
+            source.values.user_token = FormatJson({ access_token: "prior-user", refresh_token: "prior-refresh" })
+            repository = new DataLayer.StartupStateRepositoryImpl(source, "test-app")
+            globalNode = {
+                user_access_token: "prior-user"
+                refresh_token: "prior-refresh"
+                userInfo: { email: "prior@example.test" }
+                subscription: { "old-offer": { status: "active" } }
+                isUserAuthenticated: true
+                authenticationState: { status: "AUTHENTICATED", isAuthenticated: true, isGuest: false }
+            }
+            m.assertFalse(RokuCore.setGuestAuthenticationState(globalNode, repository))
+            m.assertFalse(globalNode.isUserAuthenticated)
+            m.assertEqual(globalNode.user_access_token, "")
+            m.assertEqual(globalNode.userInfo.Count(), 0)
+            m.assertEqual(globalNode.subscription.Count(), 0)
         end function
 
         @it("clears user_token, configUrl, and guest progress on logout")
@@ -205,8 +242,37 @@ namespace tests.dataLayer
                 authenticationState: { status: "AUTHENTICATED", isAuthenticated: true, isGuest: false }
             }
             m.assertFalse(RokuCore.clearAuthenticatedState(globalNode, repository))
-            m.assertTrue(globalNode.isUserAuthenticated)
-            m.assertEqual(globalNode.user_access_token, "prior-user")
+            m.assertFalse(globalNode.isUserAuthenticated)
+            m.assertEqual(globalNode.user_access_token, "")
+            m.assertEqual(globalNode.userInfo.Count(), 0)
+            m.assertEqual(globalNode.subscription.Count(), 0)
+        end function
+
+        @describe("Session restore expiry")
+        @it("preserves the V1 rule that a missing expiry is accepted")
+        function restoresSessionWithoutExpiry()
+            source = new FakeStartupRegistryDataSource()
+            repository = new DataLayer.StartupStateRepositoryImpl(source, "test-app")
+            source.values.user_token = FormatJson({ access_token: "access-without-expiry" })
+            globalNode = {}
+            manager = new DataLayer.AuthSessionManager(invalid, globalNode, repository)
+            result = manager.restoreSession()
+            m.assertEqual(result.status, "RESTORED")
+            m.assertEqual(RokuCore.getRuntimeAccessToken(globalNode), "access-without-expiry")
+        end function
+
+        @it("clears an expired session when it has no refresh token")
+        function removesUnrefreshableSession()
+            source = new FakeStartupRegistryDataSource()
+            repository = new DataLayer.StartupStateRepositoryImpl(source, "test-app")
+            source.values.user_token = FormatJson({ access_token: "expired-access", expires: 1 })
+            globalNode = { user_access_token: "expired-access", isUserAuthenticated: true }
+            manager = new DataLayer.AuthSessionManager(invalid, globalNode, repository)
+            result = manager.restoreSession()
+            m.assertEqual(result.status, "EXPIRED")
+            m.assertFalse(source.values.doesExist("user_token"))
+            m.assertFalse(globalNode.isUserAuthenticated)
+            m.assertEqual(globalNode.subscription.Count(), 0)
         end function
     end class
 end namespace

@@ -2,8 +2,10 @@
 <component name="QrAuthenticationTask" extends="Task">
     <interface>
         <field id="requestState" type="string" value="IDLE" alwaysNotify="true" />
+        <field id="qrSettings" type="assocarray" />
         <field id="qrCode" type="string" value="" />
         <field id="imageUri" type="string" value="" />
+        <field id="expiresAt" type="integer" value="0" />
         <field id="statusText" type="string" value="" />
         <field id="session" type="assocarray" />
     </interface>

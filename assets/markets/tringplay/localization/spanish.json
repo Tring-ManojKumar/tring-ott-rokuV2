@@ -93,7 +93,7 @@
             "PASSWORD_ERROR": "La contraseña no puede estar vacía"
         }
     },
-    "QRCode_SCREEN": {
+    "QRCODE_SCREEN": {
         "TITLE": "inicie sesión por favor",
         "CODE_TIMER_LABEL": "Los siguientes códigos expiran en",
         "QR_CODE_TITLE": "Escanee este código QR con su teléfono",
@@ -104,8 +104,16 @@
         "BUTTON": {
             "SIGN_IN": "Ingresa",
             "SIGN_UP": "Regístrate",
-            "EXPLORE": "Continuar como invitado"
-        }
+            "EXPLORE": "Continuar como invitado",
+            "GUEST": "Continuar como invitado"
+        },
+        "SCAN_TITLE": "Escanea para iniciar sesión",
+        "SCAN_DESCRIPTION": "Para iniciar sesión rápidamente, escanea el código QR con tu dispositivo móvil.",
+        "ACTIVATE_STEP": "Abre la aplicación Tringplay, ve a Configuración > Activar TV o visita <link>tringplay.com/activate</link> en tu navegador.",
+        "ENTER_CODE_STEP": "Introduce el código de 6 dígitos que aparece abajo para activar tu TV.",
+        "INSTRUCTIONS_TITLE": "Inicia sesión desde la aplicación móvil o el navegador",
+        "INSTRUCTIONS_DESCRIPTION": "Usa tu aplicación móvil o navegador para iniciar sesión rápidamente en tu TV.",
+        "ACTIONS_TITLE": "¿No puedes iniciar sesión?"
     },
     "LOGIN_DECIDER_SCREEN": {
         "TITLE": "inicie sesión por favor",

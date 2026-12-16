@@ -13,6 +13,9 @@ sub init()
     m.linkDeviceButton = m.top.findNode("linkDeviceButton")
     m.status = m.top.findNode("status")
     m.loginTask = m.top.findNode("loginTask")
+    m.allowQr = false
+    m.allowGuest = false
+    m.qrSettings = {}
     strings = GetGlobalAA()
     m.pageTitle.text = RokuCore.GetLocalizedString(strings, ["SIGN_IN_SCREEN", "TITLE"], "Please Sign In")
     m.pageDescription.text = RokuCore.GetLocalizedString(strings, ["SIGN_IN_SCREEN", "DESCRIPTION", "EMAIL_INPUT"], "Use the keyboard to enter email")
@@ -30,8 +33,11 @@ end sub
 sub onNavigationParamsChanged(event as object)
     params = event.getData()
     m.linkDeviceButton.visible = false
-    if params <> invalid and params.allowQr <> invalid
-        m.linkDeviceButton.visible = params.allowQr = true
+    if params <> invalid
+        if params.allowQr <> invalid then m.allowQr = params.allowQr = true
+        if params.allowGuest <> invalid then m.allowGuest = params.allowGuest = true
+        if params.qrSettings <> invalid then m.qrSettings = params.qrSettings
+        m.linkDeviceButton.visible = m.allowQr
     end if
 end sub
 
@@ -54,7 +60,7 @@ sub onSignIn(event as object)
 end sub
 
 sub onLinkDevice(event as object)
-    navigate(AppRoutes.QR_AUTH, {})
+    navigate(AppRoutes.QR_AUTH, { allowQr: m.allowQr, allowGuest: m.allowGuest, allowBack: true, qrSettings: m.qrSettings })
 end sub
 
 sub navigate(route as string, params as object)
@@ -93,7 +99,10 @@ end function
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
-    if key = "down"
+    if key = "back"
+        navigateBack()
+        return true
+    else if key = "down"
         if m.emailBox.hasFocus()
             m.passwordBox.setFocus(true)
             return true
@@ -118,3 +127,11 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
     return false
 end function
+
+sub navigateBack()
+    scene = m.top.getScene()
+    if scene <> invalid and scene.hasField("navigationEvent")
+        events = new NavigationEvents()
+        scene.navigationEvent = events.back()
+    end if
+end sub

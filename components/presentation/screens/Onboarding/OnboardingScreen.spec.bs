@@ -13,12 +13,12 @@ namespace tests.components
             m.assertEqual(event.parameters.total_steps, 1)
         end function
 
-        @describe("temporary guest landing")
-        @it("resets to Home after onboarding while the temporary bypass is enabled")
-        function completesOnboardingIntoGuestLanding()
+        @describe("authentication landing")
+        @it("returns to AuthCheck so startup routes to the configured authentication landing")
+        function completesOnboardingIntoAuthenticationLanding()
             event = m.top.callFunc("buildCompletionNavigationEvent")
-            m.assertEqual(event.type, "reset")
-            m.assertEqual(event.route, "home")
+            m.assertEqual(event.type, "replace")
+            m.assertEqual(event.route, "authCheck")
         end function
 
         @describe("market media")

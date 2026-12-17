@@ -38,6 +38,7 @@ sub init()
     m.splashMinimumTimer = m.top.findNode("splashMinimumTimer")
     m.splashMinimumElapsed = false
     m.initialScreenReady = false
+    m.appLaunchBeaconSent = false
     m.registryDiagnosticBackground = m.top.findNode("registryDiagnosticBackground")
     m.registryDiagnostic = m.top.findNode("registryDiagnostic")
     m.readinessObservedScreen = invalid
@@ -584,6 +585,10 @@ end sub
 sub notifyScreenReady(screen as dynamic)
     if screen = invalid then return
     appLogInfo("RootScene", "Screen ready: " + screen.subtype())
+    if not m.appLaunchBeaconSent and m.homeScreen <> invalid and screen.isSameNode(m.homeScreen)
+        m.top.signalBeacon("AppLaunchComplete")
+        m.appLaunchBeaconSent = true
+    end if
     if not m.initialScreenReady and (screen.isSameNode(m.homeScreen) or isSplashDismissalRoute())
         m.initialScreenReady = true
         appLogInfo("RootScene", "Initial user-facing route is ready; allowing splash to dismiss")

@@ -43,6 +43,10 @@ namespace DataLayer
             return m.api.get(url, invalid, m.headers)
         end function
 
+        function getPlaylists(urls as object) as object
+            return m.api.getMany(urls, { page_limit: 20 }, m.headers)
+        end function
+
         private function buildEndpoint(endpointKey as string, replacements as object) as string
             if m.urls = invalid or m.urls[endpointKey] = invalid or m.baseUrl = invalid then return ""
             path = m.urls[endpointKey]

@@ -20,6 +20,62 @@ namespace DataLayer
         function get(url as string, query = invalid as dynamic, headers = invalid as dynamic) as object
             return m.execute(url, "GET", query, invalid, headers)
         end function
+
+        function getMany(urls as object, query = invalid as dynamic, headers = invalid as dynamic) as object
+            results = []
+            if urls.Count() = 0 then return results
+            port = CreateObject("roMessagePort")
+            requests = []
+            for each url in urls
+                requestUrl = m.withQuery(url, query)
+                request = CreateObject("roUrlTransfer")
+                request.SetUrl(requestUrl)
+                request.SetCertificatesFile("common:/certs/ca-bundle.crt")
+                request.InitClientCertificates()
+                request.SetRequest("GET")
+                request.AddHeader("Accept", "application/json")
+                if headers <> invalid
+                    for each key in headers
+                        request.AddHeader(key, headers[key].ToStr())
+                    end for
+                end if
+                request.SetMessagePort(port)
+                m.printServerCall(requestUrl, "GET", invalid, headers)
+                started = request.AsyncGetToString()
+                requests.Push({ transfer: request, started: started, done: not started, result: invalid })
+            end for
+            remaining = requests.Count()
+            while remaining > 0
+                event = wait(m.timeoutMs, port)
+                if event = invalid
+                    for each entry in requests
+                        if not entry.done
+                            entry.transfer.AsyncCancel()
+                            entry.result = new DataLayer.ApiResult().failure("TIMEOUT", "HTTP request timed out", 0, true)
+                            entry.done = true
+                            remaining = remaining - 1
+                        end if
+                    end for
+                else if type(event) = "roUrlEvent"
+                    for each entry in requests
+                        if not entry.done and entry.transfer.GetIdentity() = event.GetSourceIdentity()
+                            entry.result = m.parseResponse(event, 1)
+                            entry.done = true
+                            remaining = remaining - 1
+                            exit for
+                        end if
+                    end for
+                end if
+            end while
+            for each entry in requests
+                if entry.started
+                    results.Push(entry.result)
+                else
+                    results.Push(new DataLayer.ApiResult().failure("NETWORK", "Unable to start HTTP request", 0, true))
+                end if
+            end for
+            return results
+        end function
         function post(url as string, body = invalid as dynamic, query = invalid as dynamic, headers = invalid as dynamic) as object
             return m.execute(url, "POST", query, body, headers)
         end function
@@ -121,6 +177,11 @@ namespace DataLayer
             if type(event) <> "roUrlEvent"
                 return errors.failure("UNEXPECTED", "Unexpected HTTP response event", 0, false, attempts)
             end if
+            return m.parseResponse(event, attempts)
+        end function
+
+        private function parseResponse(event as object, attempts as integer) as object
+            errors = new DataLayer.ApiResult()
             responseText = event.GetString()
             statusCode = event.GetResponseCode()
             if statusCode <= 0

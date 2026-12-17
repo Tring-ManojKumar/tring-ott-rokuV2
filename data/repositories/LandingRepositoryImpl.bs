@@ -27,14 +27,19 @@ namespace DataLayer
             configured = m.sectionMapper.mapConfiguredSections(appConfiguration, isAuthenticated)
             sections = []
             firstFailure = invalid
+            urls = []
             for each configuration in configured
                 endpoint = RokuCore.getApiEndpoint("playlist")
                 baseUrl = RokuCore.getApiBaseUrl("content")
                 if endpoint = invalid or baseUrl = invalid
                     return errors.failure("CONFIGURATION", "Home playlist endpoint or content base URL is missing")
                 end if
-                url = baseUrl.ToStr() + endpoint.ToStr().Replace("{{content-id}}", configuration.id)
-                response = m.service.getPlaylist(url)
+                urls.Push(baseUrl.ToStr() + endpoint.ToStr().Replace("{{content-id}}", configuration.id))
+            end for
+            responses = m.service.getPlaylists(urls)
+            for index = 0 to configured.Count() - 1
+                configuration = configured[index]
+                response = responses[index]
                 if response = invalid or not response.ok
                     if firstFailure = invalid then firstFailure = response
                     continue for
